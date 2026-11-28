@@ -1,8 +1,9 @@
+"""
+Custom metrics and the combined loss used to evaluate the temporal GNN
+model.
+"""
 
-"""
-This script includes customized metrics to evaluation balance, load generation, temporalgnn model accuracy.
-"""
-from typing import Any, Tuple
+from typing import Any
 
 import numpy as np
 import torch
@@ -12,7 +13,7 @@ from torchmetrics.metric import Metric
 
 def _bal_squared_error_update(
     preds: Tensor, target: Tensor, node_types: np.ndarray
-) -> Tuple[Tensor, int]:
+) -> tuple[Tensor, int]:
     """
     Updates and returns variables required to compute balance and
     load differences.
@@ -41,8 +42,9 @@ def _bal_mean_squared_error_compute(
         squared: Returns sqrt value if set to False.
     """
     return (
-        sum_squared_error / n_obs if squared else torch.sq(
-            sum_squared_error / n_obs)
+        sum_squared_error / n_obs
+        if squared
+        else torch.sq(sum_squared_error / n_obs)
     )
 
 
@@ -68,13 +70,11 @@ class LoadGenerationBalance(Metric):
     ) -> None:
         super().__init__(**kwargs)
         self.add_state(
-            "sum_squared_error",
-            default=tensor(0.0),
-            dist_reduce_fx="sum")
+            "sum_squared_error", default=tensor(0.0), dist_reduce_fx="sum"
+        )
         self.add_state(
-            "total_examples",
-            default=tensor(0),
-            dist_reduce_fx="sum")
+            "total_examples", default=tensor(0), dist_reduce_fx="sum"
+        )
         self.squared = (squared,)
         self.node_types = node_types
 
@@ -121,24 +121,20 @@ def total_loss(
     """
     sum_loss = 0.0
     for metric, func in loss_dict.items():
-        sum_loss += (weight_dict[metric] * func(y, y_hat).detach().numpy())
         if weight_dict[metric] == 0.0:
             continue
-        return sum_loss
+        sum_loss += weight_dict[metric] * func(y, y_hat).detach().numpy()
+    return sum_loss
 
 
-def validate_weights(
-    dict: dict
-) -> dict:
+def validate_weights(weight_dict: dict) -> dict:
     """
-    A function that checks the weight of each parameter.
-    The total weight must be <=1.
+    Check that the loss weights add up to at most 1.
     Args:
         weight_dict: A weight dictionary.
+    Raises:
+        ValueError: If the weights add up to more than 1.
     """
-    weight_check = 0
-    for metric, weight in dict.items():
-        weight_check += weight
-    if weight_check > 1:
-        raise TypeError("total weight must be <= 1")
-    return dict
+    if sum(weight_dict.values()) > 1:
+        raise ValueError("total weight must be <= 1")
+    return weight_dict

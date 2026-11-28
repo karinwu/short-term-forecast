@@ -1,20 +1,19 @@
 """
-This model uses pytorch.LightningModule. 
+This model uses pytorch.LightningModule.
 The details about the model is in "A3T-GCN:
 Attention Temporal Graph Convolutional Network for Traffic Forecasting."
 https://arxiv.org/abs/2006.11583.
 """
-from typing import Optional
 
 import numpy as np
 import pytorch_lightning as pl
 import torch
 import torch.nn.functional as F
-from torch_geometric_temporal.nn.recurrent import A3TGCN2
 
 from short_term_forecast.evaluation.temporalgnn_evaluation import (
     total_loss,
 )
+from short_term_forecast.model.a3tgcn import A3TGCN2
 
 
 class TemporalGNNModel(pl.LightningModule):
@@ -49,8 +48,8 @@ class TemporalGNNModel(pl.LightningModule):
         edge_index: torch.Tensor,
         loss_dict: dict,
         weight_dict: dict,
-        edge_weight: Optional[torch.Tensor] = None,
-        node_types: Optional[np.ndarray] = None,
+        edge_weight: torch.Tensor | None = None,
+        node_types: np.ndarray | None = None,
     ):
         super().__init__()
         self.save_hyperparameters()
@@ -58,7 +57,6 @@ class TemporalGNNModel(pl.LightningModule):
             in_channels=node_features,
             out_channels=out_channels,
             periods=periods,
-            batch_size=batch_size,
         )
         self.linear = torch.nn.Linear(out_channels, periods)
         self.learning_rate = learning_rate
@@ -85,7 +83,8 @@ class TemporalGNNModel(pl.LightningModule):
         y_hat = self(x)
         loss = F.mse_loss(y_hat, y)
         total_loss_function = total_loss(
-            y, y_hat, self.loss_dict, self.weight_dict)
+            y, y_hat, self.loss_dict, self.weight_dict
+        )
         self.log("train_loss", loss)
         self.log("train_total_loss_function", total_loss_function)
         return loss
@@ -95,6 +94,7 @@ class TemporalGNNModel(pl.LightningModule):
         y_hat = self(x)
         loss = F.mse_loss(y_hat, y)
         total_loss_function = total_loss(
-            y, y_hat, self.loss_dict, self.weight_dict)
+            y, y_hat, self.loss_dict, self.weight_dict
+        )
         self.log("val_loss", loss)
         self.log("val_total_loss_function", total_loss_function)
