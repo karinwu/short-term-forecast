@@ -425,14 +425,136 @@ def scorecard(results: Results) -> pd.DataFrame:
             / 1000
             for m in results.models
         }
+        low, high = min(values.values()), max(values.values())
         rows.append(
             {
                 "Metric": label,
                 **values,
                 "Lower error": min(values, key=values.get),
+                "Lower by": 1 - low / high if high else 0.0,
             }
         )
     return pd.DataFrame(rows)
+
+
+GENERATION_BUSES = ["load", "solar", "wind_onshore", "wind_offshore"]
+WEATHER_BUSES = {"solar", "wind_onshore", "wind_offshore"}
+
+
+@dataclass(frozen=True)
+class Insight:
+    title: str
+    value: str
+    text: str
+
+
+def _bus_rmse(results: Results, model: str, bus: str) -> float:
+    return results.summary["models"][model]["metrics"][f"{bus}_RMSE"]
+
+
+def insights(results: Results) -> list[Insight]:
+    """
+    What the scorecard shows, computed from the results so it stays true
+    after retraining. Assumes two models.
+    """
+    h = headline(results)
+    best, other = h["best"], h["other"]
+    b, o = results.label(best), results.label(other)
+    f = results.forecasts
+    error = f["forecast"] - f["actual"]
+
+    ratio = {
+        bus: _bus_rmse(results, other, bus) / _bus_rmse(results, best, bus)
+        for bus in GENERATION_BUSES
+    }
+    widest = max(ratio, key=ratio.get)
+    closest = min(ratio, key=ratio.get)
+
+    net = f[f["bus"] == "net_load"]
+    daily = (
+        (net["forecast"] - net["actual"])
+        .pow(2)
+        .groupby([net["origin"], net["model"]])
+        .mean()
+        .pow(0.5)
+        .unstack()
+    )
+    days_won = int((daily[best] < daily[other]).sum())
+
+    by_error = sorted(
+        GENERATION_BUSES, key=lambda bus: _bus_rmse(results, best, bus)
+    )
+    worst_bus, runner_up = by_error[-1], by_error[-2]
+
+    mine = net[net["model"] == best]
+    ahead = (mine["timestamp"] - mine["origin"]).dt.total_seconds() // 3600
+    abs_err = (mine["forecast"] - mine["actual"]).abs()
+    early, late = abs_err[ahead < 6].mean(), abs_err[ahead >= 18].mean()
+
+    rows = f[(f["model"] == other) & f["bus"].isin(GENERATION_BUSES)]
+    bias = error[rows.index].groupby(rows["bus"]).mean()
+    biased = bias.abs().idxmax()
+    direction = "under" if bias[biased] < 0 else "over"
+    # Share of the mean squared error that the average offset explains.
+    bias_share = bias[biased] ** 2 / _bus_rmse(results, other, biased) ** 2
+
+    closest_why = (
+        "weather drives it, and neither model is given weather forecasts, "
+        "so both struggle about equally."
+        if closest in WEATHER_BUSES
+        else "both models capture it about equally well."
+    )
+    lever_why = (
+        "Better inputs for it, such as weather forecasts, would improve Net "
+        "Load the most."
+        if worst_bus in WEATHER_BUSES
+        else "Improving it would improve Net Load the most."
+    )
+
+    gw = 1000
+    return [
+        Insight(
+            "Biggest gap",
+            f"{ratio[widest]:.1f}x",
+            f"{BUS_LABELS[widest]}: {o}'s error is {ratio[widest]:.1f} times "
+            f"{b}'s (RMSE {_bus_rmse(results, other, widest) / gw:.2f} vs "
+            f"{_bus_rmse(results, best, widest) / gw:.2f} GW).",
+        ),
+        Insight(
+            "Closest race",
+            f"{1 - 1 / ratio[closest]:.0%} apart",
+            f"{BUS_LABELS[closest]}: {closest_why}",
+        ),
+        Insight(
+            "Consistent winner",
+            f"{days_won} of {len(daily)} days",
+            f"{b} had the lower Net Load error on {days_won} of the "
+            f"{len(daily)} Backtest days, so the result does not rest on a "
+            "few lucky days.",
+        ),
+        Insight(
+            "Biggest lever",
+            BUS_LABELS[worst_bus],
+            f"{BUS_LABELS[worst_bus]} is {b}'s largest error (RMSE "
+            f"{_bus_rmse(results, best, worst_bus) / gw:.1f} GW; next is "
+            f"{BUS_LABELS[runner_up]} at "
+            f"{_bus_rmse(results, best, runner_up) / gw:.1f} GW). {lever_why}",
+        ),
+        Insight(
+            "Errors grow with the horizon",
+            f"{early / gw:.1f} to {late / gw:.1f} GW",
+            f"{b}'s Net Load error (MAE) rises from {early / gw:.1f} GW in "
+            f"the first 6 hours of a forecast to {late / gw:.1f} GW in the "
+            "last 6, as the last known values matter less.",
+        ),
+        Insight(
+            "Systematic bias",
+            f"{bias[biased] / gw:+.1f} GW",
+            f"{o} {direction}-forecasts {BUS_LABELS[biased]} by "
+            f"{abs(bias[biased]) / gw:.1f} GW on average. That offset alone "
+            f"accounts for {bias_share:.0%} of its squared error there.",
+        ),
+    ]
 
 
 def headline(results: Results) -> dict:
