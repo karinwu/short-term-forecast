@@ -20,6 +20,25 @@ from short_term_forecast.mlflow_tracker import MLFlowTracker
 
 # Relative forecast error of each model, so the expected winner is known.
 ERRORS = {"neuralprophet": 0.05, "temporalgnn": 0.10}
+# One valid point of each model's search space.
+PARAMS = {
+    "neuralprophet": {
+        "learning_rate": 0.005,
+        "num_hidden_layers": 1,
+        "d_hidden": 16,
+        "ar_reg": 0.01,
+        "growth": "off",
+        "daily_seasonality": True,
+        "weekly_seasonality": False,
+        "yearly_seasonality": True,
+        "country_holidays": None,
+    },
+    "temporalgnn": {
+        "out_channels": 32,
+        "learning_rate": 0.003,
+        "batch_size": 64,
+    },
+}
 
 
 @pytest.fixture
@@ -31,7 +50,12 @@ def tracker_conf(tmp_path, monkeypatch):
             "experiment_name": "model-comparison",
         }
     )
-    monkeypatch.setattr(export, "load_config", lambda name: conf)
+    real_config = export.load_config
+    monkeypatch.setattr(
+        export,
+        "load_config",
+        lambda name: conf if name == "tracker" else real_config(name),
+    )
     yield conf
     if mlflow.active_run():
         mlflow.end_run()
@@ -44,13 +68,17 @@ def log_comparison(conf) -> None:
         tracker = MLFlowTracker(
             conf.experiment_name,
             conf.tracking_uri,
-            [{"name": "metrics"}],
+            [{"name": "metrics"}, {"name": "params"}],
             (export.c.ROOT_DIR / conf.artifact_location).as_uri(),
         )
         for trial in range(2):
             tags = {"model": model, "stage": "trial", "study": model}
             tracker.start_run(f"{model}-trial-{trial}", tags)
-            tracker.log_and_end(metrics={"RMSE": 1000.0 * (trial + 1)})
+            tracker.log_and_end(
+                metrics={"RMSE": 1000.0 * (trial + 1), "MAE": 500.0,
+                         "net_load_RMSE": 2000.0},
+                params=PARAMS[model],
+            )  # fmt: skip
         actual = np.stack(
             [
                 buses.loc[o : o + np.timedelta64(23, "h")].to_numpy().T
@@ -68,7 +96,9 @@ def log_comparison(conf) -> None:
         tags = {"model": model, "stage": "final", "study": model}
         tracker.start_run(f"{model}-final", tags)
         tracker.log_and_end(
-            metrics=bt.score(table), params={"epochs": 1}, forecasts=table
+            metrics=bt.score(table),
+            params=PARAMS[model] | {"best_trial": 0},
+            forecasts=table,
         )
 
 
@@ -92,7 +122,10 @@ def test_export_then_build_the_results_page(tracker_conf, tmp_path):
 
     index = (tmp_path / "dist" / "index.html").read_text()
     assert "lower error than Temporal GNN" in index
-    assert index.count("<tr>") == len(charts.METRIC_LABELS) + 1
+    assert index.count('<th scope="row">') == len(charts.METRIC_LABELS)
+    for model in ERRORS:
+        assert f'class="table-wrap runs" data-model="{model}"' in index
+    assert "0 · best" in index
     assert "sdk: static" in (tmp_path / "dist" / "README.md").read_text()
 
 
@@ -125,3 +158,9 @@ def test_every_chart_draws_every_model(tracker_conf, tmp_path, theme):
         assert len(charts.daily_error_figure(results, bus, theme).data) == 2
         assert len(charts.horizon_error_figure(results, bus, theme).data) == 2
     assert len(charts.trials_figure(results, theme).data) == 2
+    for model in ERRORS:
+        dims = charts.hyperparameter_figure(results, model, theme).data[0]
+        space = results.summary["models"][model]["search_space"]
+        assert len(dims.dimensions) == len(space) + 1
+        table = charts.runs_table(results, model)
+        assert len(table) == 2 and table["Best"].tolist() == [True, False]
