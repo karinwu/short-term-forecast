@@ -55,6 +55,66 @@
         "epochs": "30",
         "seed": "0",
         "best_trial": "5"
+      },
+      "search_space": {
+        "learning_rate": {
+          "type": "float",
+          "low": 0.001,
+          "high": 0.01,
+          "log": true
+        },
+        "num_hidden_layers": {
+          "type": "int",
+          "low": 0,
+          "high": 2
+        },
+        "d_hidden": {
+          "type": "int",
+          "low": 8,
+          "high": 64,
+          "log": true
+        },
+        "ar_reg": {
+          "type": "float",
+          "low": 0.0001,
+          "high": 1.0,
+          "log": true
+        },
+        "growth": {
+          "type": "categorical",
+          "choices": [
+            "off",
+            "linear"
+          ]
+        },
+        "daily_seasonality": {
+          "type": "categorical",
+          "choices": [
+            true,
+            false
+          ]
+        },
+        "weekly_seasonality": {
+          "type": "categorical",
+          "choices": [
+            true,
+            false
+          ]
+        },
+        "yearly_seasonality": {
+          "type": "categorical",
+          "choices": [
+            true,
+            false
+          ]
+        },
+        "country_holidays": {
+          "type": "categorical",
+          "choices": [
+            null,
+            "DE"
+          ]
+        }
       }
     },
     "temporalgnn": {
@@ -86,6 +146,28 @@
         "stride": "3",
         "net_load_weight": "0.0",
         "best_trial": "0"
+      },
+      "search_space": {
+        "out_channels": {
+          "type": "int",
+          "low": 16,
+          "high": 64,
+          "log": true
+        },
+        "learning_rate": {
+          "type": "float",
+          "low": 0.001,
+          "high": 0.01,
+          "log": true
+        },
+        "batch_size": {
+          "type": "categorical",
+          "choices": [
+            32,
+            64,
+            128
+          ]
+        }
       }
     }
   }

@@ -83,7 +83,7 @@ if not models:
 view = filtered(base, models, days)
 
 forecasts, errors, tuning, scores = st.tabs(
-    ["Forecasts", "Errors", "Tuning", "Scorecard"]
+    ["Forecasts", "Errors", "Tuning (MLflow)", "Scorecard"]
 )
 with forecasts:
     show(charts.forecast_figure(view, bus, theme))
@@ -94,11 +94,28 @@ with errors:
     with right:
         show(charts.horizon_error_figure(view, bus, theme))
 with tuning:
+    st.caption(
+        "Every Optuna trial is an MLflow run, logging its hyperparameters "
+        "and validation errors. Filters above do not apply here."
+    )
     show(charts.trials_figure(view, theme))
+    for model in models:
+        show(charts.hyperparameter_figure(base, model, theme))
+        st.dataframe(
+            charts.runs_table(base, model).style.format(
+                precision=2,
+                subset=pd.IndexSlice[
+                    :,
+                    ["RMSE (GW)", "MAE (GW)", "Net Load RMSE (GW)", "Minutes"],
+                ],
+            ),
+            hide_index=True,
+            width="stretch",
+        )
     params = pd.DataFrame(
         {view.label(m): view.summary["models"][m]["params"] for m in models}
     )
-    st.subheader("Tuned and fixed parameters")
+    st.subheader("Parameters of the final runs")
     st.dataframe(params, width="stretch")
 with scores:
     st.caption(

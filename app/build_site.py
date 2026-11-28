@@ -48,7 +48,49 @@ def figures(results: charts.Results) -> dict:
         out[theme]["trials"] = _figure_json(
             charts.trials_figure(results, theme)
         )
+        out[theme]["hparams"] = {
+            model: _figure_json(
+                charts.hyperparameter_figure(results, model, theme)
+            )
+            for model in results.models
+        }
     return out
+
+
+def _runs_html(results: charts.Results) -> str:
+    """One runs table per model; the page shows the selected one."""
+    tables = []
+    for model in results.models:
+        table = charts.runs_table(results, model)
+        columns = [c for c in table.columns if c != "Best"]
+        numeric = set(table.select_dtypes("number").columns)
+        head = "".join(
+            f'<th scope="col" class="{"num" if c in numeric else ""}">'
+            f"{html.escape(c)}</th>"
+            for c in columns
+        )
+        rows = []
+        for _, row in table.iterrows():
+            cells = []
+            for c in columns:
+                value = row[c]
+                if c == "Trial":
+                    text = f"{value}" + (" · best" if row["Best"] else "")
+                elif isinstance(value, float):
+                    text = f"{value:.2f}"
+                else:
+                    text = html.escape(str(value))
+                cls = "num" if c in numeric else ""
+                cells.append(f'<td class="{cls}">{text}</td>')
+            best = "best-row" if row["Best"] else ""
+            rows.append(f'<tr class="{best}">{"".join(cells)}</tr>')
+        tables.append(
+            f'<div class="table-wrap runs" data-model="{model}"'
+            f"{'' if model == results.models[0] else ' hidden'}>"
+            f"<table><thead><tr>{head}</tr></thead>"
+            f"<tbody>{''.join(rows)}</tbody></table></div>"
+        )
+    return "".join(tables)
 
 
 def _date(day: str) -> str:
@@ -121,6 +163,11 @@ def page(results: charts.Results) -> str:
         lower_by=f"{h['lower_by']:.0%}",
         options=options,
         scorecard=_scorecard_html(results),
+        runs=_runs_html(results),
+        model_options="".join(
+            f'<option value="{m}">{html.escape(results.label(m))}</option>'
+            for m in results.models
+        ),
         n_trials=n_trials,
         trained=trained,
         figures=data,

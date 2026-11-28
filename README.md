@@ -86,6 +86,8 @@ Each model is tuned with Optuna (10 trials by default, `--n-trials`), and every 
 * Optuna trials: parameters and validation metrics.
 * Final runs: code, environment (`pyproject.toml`, `uv.lock`), model, metrics, parameters, loss weights and the Backtest forecasts.
 
+`stf export` copies every trial's hyperparameters and validation errors into `results/trials.csv`. The results page shows them in its **Experiment tracking (MLflow)** section: validation RMSE per trial, a parallel-coordinates chart that traces each trial from its hyperparameters to its error (drag along an axis to filter, as in MLflow's compare view), and a table of every run with the best one marked. To browse the full MLflow UI locally, run `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+
 ## 🧩 Data
 
 Hourly MW for Germany in 2019 from [Open Power System Data](https://data.open-power-system-data.org/time_series/2020-10-06) (CC-BY 4.0), as 4 Buses: Load, Solar, Wind Onshore and Wind Offshore. The data is in `data/de_2019.csv`, and `short_term_forecast/data/opsd.py` regenerates it.

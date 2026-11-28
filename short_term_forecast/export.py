@@ -6,8 +6,9 @@ that the results sites read, so they never need MLflow or torch:
   parameters and the MLflow run they came from.
 - ``forecasts.csv``: Backtest forecasts and actuals per model, origin, hour
   and Bus, plus ``net_load`` rows.
-- ``trials.csv``: every Optuna trial behind each final run, with its
-  validation score.
+- ``trials.csv``: every Optuna trial behind each final run, as MLflow
+  tracked it: hyperparameters (``params.*``) and validation errors
+  (``metrics.*``).
 - ``backtest.png``: Net Load, actual vs forecast, for the README.
 """
 
@@ -23,12 +24,12 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 from mlflow.entities import Run  # noqa: E402
 from mlflow.tracking import MlflowClient  # noqa: E402
+from omegaconf import OmegaConf  # noqa: E402
 
 import short_term_forecast.data.constants as c  # noqa: E402
 from short_term_forecast.evaluation import backtest as bt  # noqa: E402
 from short_term_forecast.training import (  # noqa: E402
     MODELS,
-    SELECTION_METRIC,
     load_config,
     tracking_uri,
 )
@@ -73,7 +74,10 @@ def _trials(
         {
             c.MODEL: run.data.tags["model"],
             "trial": int(t.info.run_name.rsplit("-", 1)[1]),
-            "validation_" + SELECTION_METRIC: t.data.metrics[SELECTION_METRIC],
+            "run_id": t.info.run_id,
+            "duration_s": (t.info.end_time - t.info.start_time) / 1000,
+            **{f"params.{k}": v for k, v in t.data.params.items()},
+            **{f"metrics.{k}": v for k, v in t.data.metrics.items()},
         }
         for t in trials
     ).sort_values("trial")
@@ -108,6 +112,9 @@ def _summary(runs: dict[str, Run]) -> dict:
                 ).isoformat(),
                 "metrics": run.data.metrics,
                 "params": run.data.params,
+                "search_space": OmegaConf.to_container(
+                    load_config(model).search_space
+                ),
             }
             for model, run in runs.items()
         },

@@ -51,6 +51,12 @@ select { font: inherit; color: var(--text-primary); background: var(--surface-1)
 .card { padding: 8px; margin: 0 0 16px; }
 .chart { height: 380px; }
 .chart.small { height: 320px; }
+.chart.parcoords { height: 420px; min-width: 760px; }
+.card.scroll { overflow-x: auto; }
+.runs { margin: 0 0 16px; }
+tr.best-row td { font-weight: 600; }
+.runs td:first-child { white-space: nowrap; }
+code { font-size: 13px; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
 .pair .card { margin: 0; }
 table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
@@ -87,9 +93,12 @@ footer { color: var(--text-secondary); font-size: 13px; margin-top: 40px; }
 <h2>Scorecard</h2>
 $scorecard
 
-<h2>Tuning</h2>
-<p class="lede">Each model got $n_trials Optuna trials, trained on $train_from to $train_to and scored on $validation_from to $validation_to. The best trial was retrained through $validation_to and scored once on the Backtest above. Every trial is tracked in MLflow.</p>
+<h2>Experiment tracking (MLflow)</h2>
+<p class="lede">Each model got $n_trials Optuna trials, trained on $train_from to $train_to and scored on $validation_from to $validation_to. Every trial is an MLflow run that logs its hyperparameters and validation errors. The best trial was retrained through $validation_to and scored once on the Backtest above; that final run also logs the model, the code, the environment (<code>pyproject.toml</code>, <code>uv.lock</code>), the loss weights and the Backtest forecasts.</p>
 <div class="card"><div id="trials" class="chart small"></div></div>
+<div class="controls"><label for="model">Model</label><select id="model">$model_options</select></div>
+<div class="card scroll"><div id="hparams" class="chart parcoords"></div></div>
+$runs
 
 <h2>How it was compared</h2>
 <ul>
@@ -107,6 +116,7 @@ const FIGURES = $figures;
 const CONFIG = {displaylogo: false, responsive: true, modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d"]};
 const dark = window.matchMedia("(prefers-color-scheme: dark)");
 const select = document.getElementById("bus");
+const modelSelect = document.getElementById("model");
 function theme() { return dark.matches ? "dark" : "light"; }
 function draw() {
   const t = FIGURES[theme()];
@@ -114,8 +124,14 @@ function draw() {
     Plotly.react(name, t[name][select.value].data, t[name][select.value].layout, CONFIG);
   }
   Plotly.react("trials", t.trials.data, t.trials.layout, CONFIG);
+  const h = t.hparams[modelSelect.value];
+  Plotly.react("hparams", h.data, h.layout, CONFIG);
+  for (const table of document.querySelectorAll(".runs")) {
+    table.hidden = table.dataset.model !== modelSelect.value;
+  }
 }
 select.addEventListener("change", draw);
+modelSelect.addEventListener("change", draw);
 dark.addEventListener("change", draw);
 draw();
 </script>
