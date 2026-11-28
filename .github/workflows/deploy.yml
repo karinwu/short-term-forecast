@@ -1,0 +1,36 @@
+name: Deploy Spaces
+
+# Publish the results page and the Streamlit app to Hugging Face, once CI
+# has passed on main.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-spaces
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --only-group app --only-group deploy
+      - run: uv run --no-sync python app/build_site.py --out dist
+      - run: >-
+          uv run --no-sync python app/deploy_spaces.py --dist dist
+          --owner karinwu
+          --message "Deploy ${{ github.event.workflow_run.head_sha || github.sha }}"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
