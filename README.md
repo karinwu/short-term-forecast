@@ -16,7 +16,7 @@ This project demonstrates how to:
 * Ensure reproducibility and experiment tracking using MLflow, uv and CI.
 
 ## 📈 Results
-**[See the results page](https://huggingface.co/spaces/karinwu/short-term-forecast)**, or explore them in the [interactive app](https://huggingface.co/spaces/karinwu/short-term-forecast-app).
+**[See the results page](https://huggingface.co/spaces/karinwu/short-term-forecast)**: interactive charts for every Bus, the scorecard and the tuning history.
 
 ![German Net Load, Dec 1 to 14 2019: actual vs 24-hour forecasts of NeuralProphet and the temporal GNN](results/backtest.png)
 
@@ -70,10 +70,10 @@ uv run stf all                           # both models, then export
 uv run stf export                        # write results/ from the latest MLflow runs
 ```
 
-`results/` is committed. When it changes on `main`, GitHub Actions deploys both Hugging Face Spaces once CI passes. To preview them locally:
+`results/` is committed. When `main` changes, GitHub Actions rebuilds the results page and publishes it to a free static Hugging Face Space once CI passes. To preview it, or to explore the results in a Streamlit app with filters by Bus, model and day, run locally:
 
 ```bash
-uv run --group app python app/build_site.py --out dist   # dist/static/index.html
+uv run --group app python app/build_site.py --out dist   # open dist/index.html
 uv run --group app streamlit run app/streamlit_app.py
 ```
 
