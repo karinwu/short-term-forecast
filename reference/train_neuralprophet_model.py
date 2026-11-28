@@ -1,21 +1,22 @@
 """
 Train a Neural Prophet model for forecasting day-ahead load and generation.
 """
+
 import os
-from typing import Literal, Optional, Tuple, Union
+from argparse import ArgumentParser
+from functools import partial
+from typing import Literal
 
 import mlflow
-from argparse import ArgumentParser
-
-from omegaconf import OmegaConf
-from neuralprophet import NeuralProphet
 import optuna
 import pandas as pd
+from neuralprophet import NeuralProphet
+from omegaconf import OmegaConf
 
+import short_term_forecast.data.constants as c
 from short_term_forecast.mlflow_tracker import (
     MLFlowTracker,
 )
-import short_term_forecast.data.constants as c
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_INPUT_DIR = f"{BASE_DIR}/input_data"
@@ -39,27 +40,25 @@ PARAM_BOUNDS = {
     "ar_reg": [0.0001, 1],
 }
 EXPERIMENT_NAME = "neuralprophet-optuna-mlflow-test"
-MODEL_CLASS = mlflow.pytorch.log_model
+MODEL_CLASS = partial(mlflow.pytorch.log_model, serialization_format="pickle")
 
 
 def train_neuralprophet_model(
     profile: pd.DataFrame,
     input_name: str,
     timestamp: str,
-    daily_seasonality: Union[int, Literal["auto", True, False]],
-    weekly_seasonality: Union[bool, Literal["auto", True, False]],
-    yearly_seasonality: Union[bool, Literal["auto", True, False]],
-    n_lags: Optional[int] = None,
-    growth: Optional[str] = None,
-    learning_rate: Optional[float] = None,
-    num_hidden_layers: Optional[int] = None,
-    d_hidden: Optional[int] = None,
-    country_holidays: Optional[str] = None,
-    ar_reg: Optional[float] = None,
-    epochs: Optional[int] = None,
-) -> Tuple[
-        Optional[pd.DataFrame], Optional[pd.Series], Optional[NeuralProphet]
-        ]:
+    daily_seasonality: int | Literal["auto", True, False],
+    weekly_seasonality: bool | Literal["auto", True, False],
+    yearly_seasonality: bool | Literal["auto", True, False],
+    n_lags: int | None = None,
+    growth: str | None = None,
+    learning_rate: float | None = None,
+    num_hidden_layers: int | None = None,
+    d_hidden: int | None = None,
+    country_holidays: str | None = None,
+    ar_reg: float | None = None,
+    epochs: int | None = None,
+) -> tuple[pd.DataFrame | None, pd.Series | None, NeuralProphet | None]:
     """
     Train a NeuralProphet model on historical data and product multi hours
     forecasts.
@@ -111,9 +110,7 @@ def train_neuralprophet_model(
 
     # fit the model
     neuralprophet_model_metrics = neural_forecaster.fit(
-        df_train,
-        freq="H",
-        validation_df=df_test
+        df_train, freq="H", validation_df=df_test
     ).tail(1)
 
     # make a prediction
@@ -198,7 +195,6 @@ def objective(
 
 
 if __name__ == "__main__":
-
     parser = ArgumentParser()
     parser.add_argument(
         "-c",
@@ -235,8 +231,7 @@ if __name__ == "__main__":
 
     # Create the optuna study which shares the experiment name
     study = optuna.create_study(
-        study_name=EXPERIMENT_NAME,
-        direction="minimize"
+        study_name=EXPERIMENT_NAME, direction="minimize"
     )
     study.optimize(
         lambda trial: objective(

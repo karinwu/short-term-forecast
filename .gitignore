@@ -83,3 +83,9 @@ Thumbs.db
 *.flv
 *.mov
 *.wmv
+# uv / MLflow
+mlruns/
+mlartifacts/
+.ruff_cache/
+lightning_logs/
+mlflow.db

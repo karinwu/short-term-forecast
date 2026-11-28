@@ -12,6 +12,16 @@ This project demonstrates how to:
 
 * Ensure reproducibility, scalability, and experiment tracking using MLflow.
 
+## 🛠️ Setup
+Dependencies are managed with [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync                    # create .venv from uv.lock
+uv run pytest              # run the tests
+uv run ruff check .        # lint
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse runs
+```
+
 ## 🔄 MLOps: MLFlow Tracker
 
 The mlflow tracker module provides a wrapper class to simplify the use of MLFlow's tracking functionalities. It allows users to:
@@ -33,4 +43,4 @@ The ``models/`` directory contains methodology used for forecasting the short te
 `NeuralProphet` is built on PyTorch and combines Neural Networks and traditional time-series algorithms, inspired by Facebook Prophet and AR-Net.
 
 #### Temporal Graph Neural Network (A3T-GCN)
-`temporalgnn_model.py` includes the pytorch_lightning implementation of the A3TGN2 model which combines Graph Convolutional Networks (GCN) and temporal attention mechanisms to capture both spatial dependencie and temporal dependencies for training, validation, and prediction.
+`temporalgnn_model.py` includes the pytorch_lightning implementation of the A3T-GCN model (the batched layer is vendored from PyTorch Geometric Temporal in `a3tgcn.py`) which combines Graph Convolutional Networks (GCN) and temporal attention mechanisms to capture both spatial dependencie and temporal dependencies for training, validation, and prediction.

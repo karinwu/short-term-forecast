@@ -1,22 +1,25 @@
 """
-This class contains a wrapper class for using MLFlow tracking functionality.
-It initializes runs and performs different logging functionalities. There is
-definitely more to build out / refactor in this.
+A wrapper class around MLflow tracking. It starts runs and logs the objects
+listed in a tracking config (code, environment, model, metrics, params,
+weights) in one call.
 """
-from typing import Any, Dict, List, Optional
 
-import os
+from collections.abc import Callable, Iterable, Mapping
+from pathlib import Path
+from typing import Any
 
 import mlflow
-from mlflow import ActiveRun, pyfunc
-from omegaconf import DictConfig
 import pyrootutils
+from mlflow import ActiveRun
 
 root = pyrootutils.setup_root(
     search_from=__file__,
-    indicator=[".git", "setup.py"],
+    indicator=[".git", "pyproject.toml"],
     pythonpath=True,
 )
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+ENVIRONMENT_FILES = ("pyproject.toml", "uv.lock")
 
 
 class MLFlowTracker:
@@ -24,125 +27,153 @@ class MLFlowTracker:
         self,
         experiment_name: str,
         tracking_uri: str,
-        to_track: List[DictConfig],
-        conda_environment: Optional[str] = None,
+        to_track: Iterable[Mapping[str, Any]],
+        artifact_location: str | None = None,
     ) -> None:
         """
-        Initialized the MLFlow tracker class. Used for high level shorthand
-        commands for interacting with MLFlow tracking functionality.
+        Initialise the tracker: shorthand for MLflow tracking calls.
 
         Args:
-            experiment_name: The name of the experiment to use. Creates new one
-            if it doesn't already exist.
-            tracking_uri: The location of the tracking registry, could be a
-                file or sql lite location, both local or on the cloud.
-            to_track: The list and locations of objects, interacts with hydra,
-                to track.
-            conda_environment: The environment file to track. Defaults to None.
+            experiment_name: The experiment to log to. Created if it does not
+                exist yet.
+            tracking_uri: Where the tracking store lives: a local folder, a
+                sqlite file or a remote server.
+            to_track: The objects to log on each run, each a mapping with a
+                ``name`` and, where needed, ``location``, ``output_location``
+                or ``artifact_file``.
+            artifact_location: Where a newly created experiment stores its
+                artifacts. Defaults to MLflow's default location.
         """
-
         self.experiment_name = experiment_name
         self.tracking_uri = tracking_uri
-        self.to_track = to_track
-        if not mlflow.is_tracking_uri_set():
-            mlflow.set_tracking_uri(tracking_uri)
-        env_path = os.environ.get("CONDA_PREFIX")
-        if os.path.exists(env_path):
-            os.system(f"conda env export > {conda_environment}")
-        self.conda_environment = conda_environment
+        self.to_track = list(to_track)
+        mlflow.set_tracking_uri(tracking_uri)
+        if mlflow.get_experiment_by_name(experiment_name) is None:
+            mlflow.create_experiment(
+                experiment_name, artifact_location=artifact_location
+            )
         self.experiment = mlflow.set_experiment(experiment_name)
-        self.run_id = None
+        self.run_id: str | None = None
 
-    def start_run(self) -> ActiveRun:
+    def start_run(self, run_name: str | None = None) -> ActiveRun:
         """
-        Starts a new run within the specified experiment.
+        Start a new run within the experiment.
+
+        Args:
+            run_name: Optional display name for the run.
+
         Returns:
             The active run.
         """
-        run = mlflow.start_run(experiment_id=self.experiment.experiment_id)
+        run = mlflow.start_run(
+            experiment_id=self.experiment.experiment_id, run_name=run_name
+        )
         self.run_id = run.info.run_id
         return run
 
-    def log_code(self, code_dir: str, output_dir: str) -> None:
+    def log_code(self, code_dir: str | Path, output_dir: str) -> None:
         """
-        Logs the .py files used in the model run. Both in the specified code
-            dir as well as the root directory.
+        Log the .py files of the code directory and of the project root.
+
         Args:
-            code_dir: The directory that contains the source code
-            output_dir: The folder name where MLFlow should put this
-            in tracker.
+            code_dir: The directory with the source code. Relative paths are
+                resolved against the project root.
+            output_dir: The artifact folder to put the files in.
         """
-        for file in os.listdir(code_dir):
-            if (file != "__init__.py") and (file.split(".")[-1] == "py"):
-                local_path = f"{code_dir}/{file}"
-                mlflow.log_artifact(
-                    local_path=local_path,
-                    artifact_path=output_dir,
-                )
-        for file in os.listdir("./"):
-            if (file != "__init__.py") and (file.split(".")[-1] == "py"):
-                mlflow.log_artifact(
-                    local_path=file,
-                    artifact_path=output_dir,
-                )
+        code_path = Path(code_dir)
+        if not code_path.is_absolute():
+            code_path = Path(root) / code_path
+        for directory in (code_path, Path(root)):
+            for file in sorted(directory.glob("*.py")):
+                if file.name != "__init__.py":
+                    mlflow.log_artifact(str(file), artifact_path=output_dir)
+
+    def log_environment(self, output_dir: str) -> None:
+        """
+        Log the files that pin the Python environment of the run.
+
+        Args:
+            output_dir: The artifact folder to put the files in.
+        """
+        for name in ENVIRONMENT_FILES:
+            path = Path(root) / name
+            if path.exists():
+                mlflow.log_artifact(str(path), artifact_path=output_dir)
 
     def log_model(
-            self,
-            model: Any,
-            model_logger: callable,
-            output_dir: str
+        self,
+        model: Any,
+        model_logger: Callable[..., Any],
+        output_dir: str,
     ) -> None:
         """
-        Tracks a pytorch model as a MLFlow artifact. Need to use a specific
-        log_model function from MLFlow in order to register it in the MLFLow
-        model registry.
+        Log a model with an MLflow flavour's ``log_model`` function, so that it
+        can be registered in the MLflow model registry.
 
         Args:
-            model: The model object to track with MLFlow.
-            model_logger: The function used to log the model.
-            output_dir: The folder name where MLFlow should put this in
-                tracker.
+            model: The model object to log.
+            model_logger: The flavour function to log it with, for example
+                ``mlflow.pytorch.log_model``. Bind flavour options with
+                ``functools.partial``, such as
+                ``partial(mlflow.pytorch.log_model,
+                serialization_format="pickle")``.
+            output_dir: The name of the logged model.
         """
-        try:
-            model_logger(
-                model,
-                artifact_path=output_dir,
-                pickle_protocol=4,
-                code_paths=[str(root)],
-                conda_env=self.conda_environment,
-            )
-        except TypeError:
-            pyfunc.log_model(model, artifact_path=output_dir)
+        model_logger(
+            model,
+            name=output_dir,
+            code_paths=[str(PACKAGE_DIR)],
+        )
 
     def log_and_end(
         self,
-        model: Optional[Any] = None,
-        model_logger: Optional[callable] = None,
-        metrics: Optional[Dict[str, float]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        model: Any | None = None,
+        model_logger: Callable[..., Any] | None = None,
+        metrics: Mapping[str, float] | None = None,
+        params: Mapping[str, Any] | None = None,
+        weights: Mapping[str, float] | None = None,
     ) -> None:
         """
-        Iterates through all of the objects that are desired to be tracked in
-        the to_track dictionary, and calls each appropriate logging function
-        according to the name of the object to track.
-        Args:
-            metrics: The model error metrics to track. Defaults to None.
-            params: The model parameters to track. Defaults to None.
-            model: The model object to track. Defaults to None.
-            model_logger: The function used to log the model.
-        Raises:
-            ValueError: If an unknown object name is provided to track, raises
-            an error.
-        """
+        Log every object in ``to_track``, using the logging call that matches
+        its name, then end the active run.
 
+        Args:
+            model: The model object to log.
+            model_logger: The function to log the model with.
+            metrics: The error metrics to log.
+            params: The model parameters to log.
+            weights: The loss function weights to log.
+
+        Raises:
+            ValueError: If ``to_track`` names an object that is not supported,
+                or a tracked object was not passed in.
+        """
         for obj in self.to_track:
-            if obj["name"] == "code":
+            name = obj["name"]
+            if name == "code":
                 self.log_code(obj["location"], obj["output_location"])
-            elif obj["name"] == "metrics":
-                mlflow.log_metrics(metrics)
-            elif obj["name"] == "params":
-                mlflow.log_params(params)
-            elif obj["name"] == "model":
-                self.log_model(model, model_logger, obj["output_location"])
+            elif name == "environment":
+                self.log_environment(obj["output_location"])
+            elif name == "metrics":
+                mlflow.log_metrics(dict(_required(metrics, name)))
+            elif name == "params":
+                mlflow.log_params(dict(_required(params, name)))
+            elif name == "model":
+                self.log_model(
+                    _required(model, name),
+                    _required(model_logger, "model_logger"),
+                    obj["output_location"],
+                )
+            elif name == "weights":
+                mlflow.log_dict(
+                    dict(_required(weights, name)), obj["artifact_file"]
+                )
             else:
-                raise ValueError(f"{obj['name']} not supported for tracking")
+                raise ValueError(f"{name} not supported for tracking")
+        mlflow.end_run()
+
+
+def _required(value: Any, name: str) -> Any:
+    if value is None:
+        raise ValueError(f"{name} is tracked but was not passed in")
+    return value

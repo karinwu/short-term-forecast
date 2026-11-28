@@ -1,38 +1,37 @@
-defaults:
-  - _self_
-  - MLFlow.yaml
-tracking_uri: mlruns
+tracking_uri: sqlite:///mlflow.db
 track_dict:
   code: &dict_code
     name: code
     description: Helper code modules
-    location: ../
+    location: short_term_forecast
     output_location: code
+    type: artifacts
+  environment: &dict_environment
+    name: environment
+    description: pyproject.toml and uv.lock that pin the environment
+    output_location: environment
     type: artifacts
   model: &dict_model
     name: model
     description: full model
-    location:
-    output_location: gnn
+    output_location: model
     type: model
   metric: &dict_metrics
     name: metrics
     description: error metrics
-    location:
     type: metrics
   param: &dict_params
     name: params
     description: model parameters
-    location:
     type: parameters
   weights: &dict_weights
     name: weights
     description: loss function weights
-    location:
-    artifact_file: weights.txt
+    artifact_file: weights.json
     type: artifacts
 to_track:
   - *dict_code
+  - *dict_environment
   - *dict_model
   - *dict_metrics
   - *dict_params
