@@ -1,23 +1,55 @@
 # 📊 Short-Term Forecast with MLOps
-This repository provides a structured and reproducible framework for short-term forecasting projects leveraging MLOps principles.
+This repository compares two methods for short-term electricity forecasting: predicting the next 24 hours of German electricity Load and Solar, onshore Wind and offshore Wind Generation, hour by hour.
 
-It focuses on predicting short-term behavioral changes and electricity consumption patterns using advanced time-series and graph-based models.
+* **NeuralProphet**: a time-series model that combines trend and daily, weekly and yearly seasonality with an autoregressive neural network. It trains one model per series.
+* **A3T-GCN temporal graph neural network**: treats the four series as connected nodes of a graph and forecasts them all at once, using graph convolutions, recurrent units and attention over time.
+
+Both are tuned, trained and scored under the same rules, and every run is tracked with MLflow.
 
 # 🚀 Overview
 This project demonstrates how to:
 
 * Structure and organize a data science project within an MLOps pipeline.
 
-* Implement forecasting models integrating neural, graph-based, and traditional time-series methods.
+* Compare forecasting methods fairly: same data, same forecast horizon, same tuning budget and the same evaluation code.
 
-* Ensure reproducibility, scalability, and experiment tracking using MLflow.
+* Ensure reproducibility and experiment tracking using MLflow, uv and CI.
 
 ## 📈 Results
 **[See the results page](https://huggingface.co/spaces/karinwu/short-term-forecast)**, or explore them in the [interactive app](https://huggingface.co/spaces/karinwu/short-term-forecast-app).
 
 ![German Net Load, Dec 1 to 14 2019: actual vs 24-hour forecasts of NeuralProphet and the temporal GNN](results/backtest.png)
 
-Over 14 days of 24-hour forecasts (Dec 1 to 14 2019), NeuralProphet has 39% lower RMSE than the A3T-GCN temporal GNN: 4.1 GW vs 6.6 GW over all Buses, and 8.2 GW vs 13.5 GW on Net Load. NeuralProphet has the lower error on every Bus. The GNN's forecasts follow the daily cycle poorly, which is visible above.
+Each model made a 24-hour forecast from every midnight of Dec 1 to 14 2019, 14 forecasts in all, using only the week of data before each midnight.
+
+| Backtest RMSE (GW) | NeuralProphet | Temporal GNN |
+|---|---|---|
+| All Buses | **4.07** | 6.64 |
+| Net Load (Load minus Generation) | **8.24** | 13.53 |
+| Load | **1.70** | 9.18 |
+| Solar | **1.17** | 3.46 |
+| Wind onshore | **7.73** | 8.79 |
+| Wind offshore | **1.53** | 1.67 |
+
+## 🏆 Conclusion
+**NeuralProphet is the clear winner.** Its error is 39% lower over all Buses, and it is more accurate on every Bus. The gap is largest on Load (5x) and Solar (3x), the two series with a strong daily rhythm. On Wind, the two are close.
+
+### Why the graph neural network falls behind
+These are diagnoses from the results and the code. They have not yet been tested one by one, for example by removing a single cause and re-running the comparison.
+
+1. **It does not know what time it is.** NeuralProphet models daily and weekly seasonality explicitly, tied to the clock. The GNN only sees the past 168 hourly MW values, with no hour-of-day, weekday or holiday input. Also, the A3T-GCN layer (as implemented upstream in PyTorch Geometric Temporal) runs every input hour from the same empty hidden state instead of carrying state from hour to hour, so the order of the hours reaches the model only through one attention weight per position. The result is a forecast that misses the daily shape:
+   * Within each day, NeuralProphet's forecasts correlate 0.98 with the actual Load and Solar. The GNN's correlate 0.63 for Load and 0.32 for Solar.
+   * The GNN's Solar forecast peaks at 14:00 UTC on average, three hours after the real peak at 11:00.
+   * The GNN's Load error rises from 4.5 GW in the first 6 hours of a forecast to over 10 GW in the afternoon. NeuralProphet's stays between 1.2 and 1.5 GW.
+2. **One set of weights for very different series.** The GNN shares its weights across all four Buses: Load, Solar (zero every night) and two Wind series. NeuralProphet fits a separate model to each, with its own seasonality.
+3. **The graph has little to offer here.** Graph networks shine when many locations influence each other, like hundreds of road sensors in traffic forecasting, the setting A3T-GCN was designed for. Here there are 4 national totals in one country, connected only by how they correlate, so there is little spatial structure for the graph convolution to use.
+4. **It is not a tuning problem.** The GNN's best tuning trial (6.3 GW validation RMSE) is worse than NeuralProphet's worst (5.0 GW).
+
+### Where neither method wins
+Wind depends on the weather, and neither model is given weather forecasts. Both start the day accurate, because the last known value carries over, and both drift as the day goes on: onshore Wind error grows from about 2.4 to 8 GW for NeuralProphet and from 3.8 to 8.7 GW for the GNN.
+
+### What could close the gap
+Adding hour-of-day and weekday inputs, carrying the GNN's hidden state across hours, and adding weather forecasts as inputs to both models. Testing each change separately would show which of the causes above matters most.
 
 ## 🛠️ Setup
 Dependencies are managed with [uv](https://docs.astral.sh/uv/).
