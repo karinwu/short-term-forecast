@@ -113,12 +113,22 @@ def _scorecard_html(results: charts.Results) -> str:
         )
         body.append(
             f'<tr><th scope="row">{html.escape(row["Metric"])}</th>{cells}'
-            f'<td class="lower">{html.escape(row["Lower error"])}</td></tr>'
+            f'<td class="lower">{html.escape(row["Lower error"])}</td>'
+            f'<td class="num">{row["Lower by"]:.0%}</td></tr>'
         )
+    cards = "".join(
+        f'<div class="insight"><div class="insight-title">'
+        f"{html.escape(i.title)}</div>"
+        f'<div class="insight-value">{html.escape(i.value)}</div>'
+        f"<p>{html.escape(i.text)}</p></div>"
+        for i in charts.insights(results)
+    )
     return (
+        f'<div class="insights">{cards}</div>'
         '<div class="table-wrap"><table><thead><tr>'
         f'<th scope="col">Backtest metric</th>{head}'
-        '<th scope="col" class="lower">Lower error</th></tr></thead>'
+        '<th scope="col" class="lower">Lower error</th>'
+        '<th scope="col" class="num">Lower by</th></tr></thead>'
         f"<tbody>{''.join(body)}</tbody></table></div>"
     )
 

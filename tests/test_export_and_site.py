@@ -148,6 +148,21 @@ def test_streamlit_app_runs_on_exported_results(
     assert not app.exception
 
 
+def test_scorecard_insights_follow_the_results(tracker_conf, tmp_path):
+    log_comparison(tracker_conf)
+    results = charts.load_results(export.export(tmp_path / "results"))
+
+    table = charts.scorecard(results)
+    assert table["Lower error"].eq("NeuralProphet").all()
+    assert table["Lower by"].between(0, 1).all()
+    cards = {i.title: i for i in charts.insights(results)}
+    assert len(cards) == 6
+    days = len(bt.BACKTEST.origins)
+    assert cards["Consistent winner"].value.endswith(f"of {days} days")
+    assert cards["Biggest gap"].value.endswith("x")
+    assert "Temporal GNN" in cards["Systematic bias"].text
+
+
 @pytest.mark.parametrize("theme", list(charts.THEMES))
 def test_every_chart_draws_every_model(tracker_conf, tmp_path, theme):
     log_comparison(tracker_conf)

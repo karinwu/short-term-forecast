@@ -122,8 +122,20 @@ with scores:
         "Backtest metrics over all 14 days, in GW. Filters above do not "
         "apply here."
     )
+    cards = charts.insights(base)
+    for row in range(0, len(cards), 3):
+        for col, insight in zip(
+            st.columns(3), cards[row : row + 3], strict=False
+        ):
+            with col.container(border=True):
+                st.caption(insight.title)
+                st.markdown(f"**{insight.value}**")
+                st.write(insight.text)
     st.dataframe(
-        charts.scorecard(base).style.format(precision=2),
+        charts.scorecard(base).style.format(
+            {"Lower by": "{:.0%}"}
+            | {base.label(m): "{:.2f}" for m in base.models}
+        ),
         hide_index=True,
         width="stretch",
     )
