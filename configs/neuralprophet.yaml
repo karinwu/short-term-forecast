@@ -1,0 +1,15 @@
+# NeuralProphet: one model per Bus, sharing these hyperparameters.
+epochs: 30
+seed: 0
+# Optuna search space. n_lags (168) and n_forecasts (24) are fixed by the
+# Model Comparison, see docs/adr/0001-model-comparison-protocol.md.
+search_space:
+  learning_rate: {type: float, low: 0.001, high: 0.01, log: true}
+  num_hidden_layers: {type: int, low: 0, high: 2}
+  d_hidden: {type: int, low: 8, high: 64, log: true}
+  ar_reg: {type: float, low: 0.0001, high: 1.0, log: true}
+  growth: {type: categorical, choices: ["off", "linear"]}
+  daily_seasonality: {type: categorical, choices: [true, false]}
+  weekly_seasonality: {type: categorical, choices: [true, false]}
+  yearly_seasonality: {type: categorical, choices: [true, false]}
+  country_holidays: {type: categorical, choices: [null, "DE"]}

@@ -1,0 +1,12 @@
+# A3T-GCN temporal GNN over the 4 Buses.
+epochs: 20
+seed: 0
+# Hours between consecutive training windows.
+stride: 3
+# Weight of the Net Load loss; MSE gets 1 - net_load_weight. Keep 0 for the
+# Model Comparison, see docs/adr/0001-model-comparison-protocol.md.
+net_load_weight: 0.0
+search_space:
+  out_channels: {type: int, low: 16, high: 64, log: true}
+  learning_rate: {type: float, low: 0.001, high: 0.01, log: true}
+  batch_size: {type: categorical, choices: [32, 64, 128]}

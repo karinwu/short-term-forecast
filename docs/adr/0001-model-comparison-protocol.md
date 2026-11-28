@@ -4,6 +4,8 @@ NeuralProphet and the A3T-GCN GNN are compared only through one shared evaluatio
 
 - Both models forecast truly 24 hours ahead from midnight. NeuralProphet uses `n_forecasts=24`.
 - Both use the same 168-hour lookback.
+- Both train on MSE. NeuralProphet's default loss is SmoothL1.
+- Midnight is measured in UTC. This avoids the daylight-saving gaps and repeated hours of local time, which NeuralProphet's hourly frequency cannot handle.
 - Both get the same Optuna trial budget.
 - Each is trained once and then scored on a 14-day Backtest (Dec 1 to 14, 2019) using MAE, RMSE and Net Load error.
 

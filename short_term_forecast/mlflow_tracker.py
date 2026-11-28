@@ -1,7 +1,7 @@
 """
 A wrapper class around MLflow tracking. It starts runs and logs the objects
 listed in a tracking config (code, environment, model, metrics, params,
-weights) in one call.
+weights, forecasts) in one call.
 """
 
 from collections.abc import Callable, Iterable, Mapping
@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import mlflow
+import pandas as pd
 import pyrootutils
 from mlflow import ActiveRun
 
@@ -55,18 +56,25 @@ class MLFlowTracker:
         self.experiment = mlflow.set_experiment(experiment_name)
         self.run_id: str | None = None
 
-    def start_run(self, run_name: str | None = None) -> ActiveRun:
+    def start_run(
+        self,
+        run_name: str | None = None,
+        tags: Mapping[str, str] | None = None,
+    ) -> ActiveRun:
         """
         Start a new run within the experiment.
 
         Args:
             run_name: Optional display name for the run.
+            tags: Optional tags to find the run by later.
 
         Returns:
             The active run.
         """
         run = mlflow.start_run(
-            experiment_id=self.experiment.experiment_id, run_name=run_name
+            experiment_id=self.experiment.experiment_id,
+            run_name=run_name,
+            tags=dict(tags) if tags else None,
         )
         self.run_id = run.info.run_id
         return run
@@ -132,6 +140,7 @@ class MLFlowTracker:
         metrics: Mapping[str, float] | None = None,
         params: Mapping[str, Any] | None = None,
         weights: Mapping[str, float] | None = None,
+        forecasts: pd.DataFrame | None = None,
     ) -> None:
         """
         Log every object in ``to_track``, using the logging call that matches
@@ -143,6 +152,7 @@ class MLFlowTracker:
             metrics: The error metrics to log.
             params: The model parameters to log.
             weights: The loss function weights to log.
+            forecasts: The forecast table to log as a CSV artifact.
 
         Raises:
             ValueError: If ``to_track`` names an object that is not supported,
@@ -167,6 +177,11 @@ class MLFlowTracker:
             elif name == "weights":
                 mlflow.log_dict(
                     dict(_required(weights, name)), obj["artifact_file"]
+                )
+            elif name == "forecasts":
+                mlflow.log_text(
+                    _required(forecasts, name).to_csv(index=False),
+                    obj["artifact_file"],
                 )
             else:
                 raise ValueError(f"{name} not supported for tracking")

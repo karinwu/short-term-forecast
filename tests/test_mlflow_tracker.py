@@ -1,6 +1,7 @@
 from functools import partial
 
 import mlflow
+import pandas as pd
 import pytest
 import torch
 from mlflow.tracking import MlflowClient
@@ -8,7 +9,7 @@ from omegaconf import OmegaConf
 
 from short_term_forecast.mlflow_tracker import MLFlowTracker, root
 
-TRACKER_CONFIG = f"{root}/reference/config/tracker.yaml"
+TRACKER_CONFIG = f"{root}/configs/tracker.yaml"
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ def artifact_paths(client: MlflowClient, run_id: str, path: str) -> set:
 
 def test_logs_everything_in_the_tracker_config(store):
     conf = OmegaConf.load(TRACKER_CONFIG)
-    tracker = MLFlowTracker("test", to_track=conf["to_track"], **store)
+    tracker = MLFlowTracker("test", to_track=conf["final"], **store)
     run_id = tracker.start_run(run_name="all").info.run_id
 
     tracker.log_and_end(
@@ -38,6 +39,7 @@ def test_logs_everything_in_the_tracker_config(store):
         metrics={"MAE": 1.5},
         params={"n_lags": 168},
         weights={"mse": 1.0, "net_load": 0.0},
+        forecasts=pd.DataFrame({"bus": ["load"], "forecast": [1.0]}),
     )
 
     assert mlflow.active_run() is None
@@ -50,7 +52,9 @@ def test_logs_everything_in_the_tracker_config(store):
         "environment/pyproject.toml",
         "environment/uv.lock",
     }
-    assert "weights.json" in artifact_paths(client, run_id, "")
+    assert {"weights.json", "forecasts.csv"} <= artifact_paths(
+        client, run_id, ""
+    )
     models = mlflow.search_logged_models(
         experiment_ids=[tracker.experiment.experiment_id], output_format="list"
     )

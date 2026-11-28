@@ -37,7 +37,7 @@ How far ahead a forecast reaches: always the next 24 hours, at hourly resolution
 _Avoid_: Prediction window, lookahead
 
 **Backtest**:
-A series of 24-hour forecasts, one starting at each midnight over the last 14 days, each scored against what actually happened.
+A series of 24-hour forecasts, one starting at each midnight (UTC) over 14 days, each scored against what actually happened.
 _Avoid_: Test set, holdout, validation
 
 **Model Comparison**:
