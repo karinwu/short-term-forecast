@@ -1,17 +1,15 @@
 """
-Build the static results page and the two Hugging Face Space folders:
+Build the static results page, as the folder of a static Hugging Face Space:
 
     python app/build_site.py --out dist
 
-writes ``dist/static`` (the static Space: one index.html) and
-``dist/streamlit`` (the Streamlit Space: app, results and Space files).
+writes ``dist/index.html`` and the Space's ``dist/README.md``.
 """
 
 import argparse
 import html
 import json
 import shutil
-import subprocess
 from pathlib import Path
 from string import Template
 
@@ -23,7 +21,6 @@ import charts
 
 APP_DIR = Path(__file__).resolve().parent
 REPO_URL = "https://github.com/karinwu/short-term-forecast"
-APP_URL = "https://huggingface.co/spaces/karinwu/short-term-forecast-app"
 ADR_URL = f"{REPO_URL}/blob/main/docs/adr/0001-model-comparison-protocol.md"
 OPSD_URL = "https://data.open-power-system-data.org/time_series/2020-10-06"
 BUS_CHARTS = {
@@ -108,7 +105,6 @@ def page(results: charts.Results) -> str:
         plotly_js=plotly_js,
         font=charts.FONT,
         repo_url=REPO_URL,
-        app_url=APP_URL,
         adr_url=ADR_URL,
         opsd_url=OPSD_URL,
         backtest_from=_date(p["backtest"][0]),
@@ -132,32 +128,9 @@ def page(results: charts.Results) -> str:
 
 
 def build(out: Path, results_dir: Path = charts.RESULTS_DIR) -> None:
-    results = charts.load_results(results_dir)
-
-    static = out / "static"
-    static.mkdir(parents=True, exist_ok=True)
-    (static / "index.html").write_text(page(results))
-    shutil.copy(APP_DIR / "spaces" / "static" / "README.md", static)
-
-    streamlit = out / "streamlit"
-    if streamlit.exists():
-        shutil.rmtree(streamlit)
-    shutil.copytree(APP_DIR / "spaces" / "streamlit", streamlit)
-    for name in ("charts.py", "streamlit_app.py"):
-        shutil.copy(APP_DIR / name, streamlit)
-    shutil.copytree(APP_DIR / ".streamlit", streamlit / ".streamlit")
-    shutil.copytree(results_dir, streamlit / "results")
-    # The app group of uv.lock, pinned, without the forecasting package.
-    subprocess.run(
-        [
-            "uv", "export", "--only-group", "app", "--no-hashes",
-            "--no-annotate", "--no-header", "--frozen",
-            "-o", str(streamlit / "requirements.txt"),
-        ],
-        check=True,
-        cwd=APP_DIR.parent,
-        stdout=subprocess.DEVNULL,
-    )  # fmt: skip
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(page(charts.load_results(results_dir)))
+    shutil.copy(APP_DIR / "space" / "README.md", out)
 
 
 def main() -> None:

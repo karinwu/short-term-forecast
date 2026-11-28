@@ -1,9 +1,12 @@
 """
-Interactive explorer of the Model Comparison results:
+Interactive explorer of the Model Comparison results, run locally:
 
     uv run --group app streamlit run app/streamlit_app.py
+
+Reads ``results/``, or the folder named by ``STF_RESULTS_DIR``.
 """
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -11,11 +14,7 @@ import streamlit as st
 
 import charts
 
-HERE = Path(__file__).resolve().parent
-# In the Space the results sit next to the app, in the repo one level up.
-RESULTS_DIR = (
-    HERE / "results" if (HERE / "results").exists() else charts.RESULTS_DIR
-)
+RESULTS_DIR = Path(os.environ.get("STF_RESULTS_DIR", charts.RESULTS_DIR))
 REPO_URL = "https://github.com/karinwu/short-term-forecast"
 PAGE_URL = "https://huggingface.co/spaces/karinwu/short-term-forecast"
 

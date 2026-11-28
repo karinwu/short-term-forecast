@@ -1,5 +1,5 @@
 """
-From MLflow runs to the results folder to the built Space folders.
+From MLflow runs to the results folder, the static page and the local app.
 """
 
 import json
@@ -72,7 +72,7 @@ def log_comparison(conf) -> None:
         )
 
 
-def test_export_then_build_both_spaces(tracker_conf, tmp_path):
+def test_export_then_build_the_results_page(tracker_conf, tmp_path):
     log_comparison(tracker_conf)
 
     results_dir = export.export(tmp_path / "results")
@@ -90,26 +90,29 @@ def test_export_then_build_both_spaces(tracker_conf, tmp_path):
 
     build_site.build(tmp_path / "dist", results_dir)
 
-    index = (tmp_path / "dist" / "static" / "index.html").read_text()
+    index = (tmp_path / "dist" / "index.html").read_text()
     assert "lower error than Temporal GNN" in index
     assert index.count("<tr>") == len(charts.METRIC_LABELS) + 1
-    app = tmp_path / "dist" / "streamlit"
-    for name in ("Dockerfile", "README.md", "charts.py", "streamlit_app.py"):
-        assert (app / name).exists()
-    assert (app / "results" / "summary.json").exists()
-    requirements = (app / "requirements.txt").read_text()
-    assert "streamlit==" in requirements
-    assert "torch" not in requirements
+    assert "sdk: static" in (tmp_path / "dist" / "README.md").read_text()
 
-    app_test = AppTest.from_file(
-        str(app / "streamlit_app.py"), default_timeout=60
+
+def test_streamlit_app_runs_on_exported_results(
+    tracker_conf, tmp_path, monkeypatch
+):
+    log_comparison(tracker_conf)
+    monkeypatch.setenv(
+        "STF_RESULTS_DIR", str(export.export(tmp_path / "results"))
     )
-    app_test.run()
-    assert not app_test.exception
-    assert app_test.metric[0].value.endswith("GW")
-    app_test.selectbox[0].set_value("solar").run()
-    app_test.multiselect[0].set_value(["temporalgnn"]).run()
-    assert not app_test.exception
+
+    app = AppTest.from_file(
+        str(build_site.APP_DIR / "streamlit_app.py"), default_timeout=60
+    )
+    app.run()
+    assert not app.exception
+    assert app.metric[0].value.endswith("GW")
+    app.selectbox[0].set_value("solar").run()
+    app.multiselect[0].set_value(["temporalgnn"]).run()
+    assert not app.exception
 
 
 @pytest.mark.parametrize("theme", list(charts.THEMES))

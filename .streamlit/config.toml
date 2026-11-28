@@ -3,9 +3,5 @@
 # would read as "error" next to the series colours.
 primaryColor = "#1b64be"
 
-[client]
-# Hide the developer menu and Deploy button from visitors.
-toolbarMode = "viewer"
-
 [browser]
 gatherUsageStats = false
