@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuralProphet vs Temporal GNN: 24-hour electricity forecasts</title>
+<meta name="description" content="Side-by-side comparison of NeuralProphet and an A3T-GCN temporal graph neural network forecasting German load, solar and wind 24 hours ahead.">
+<script src="$plotly_js" charset="utf-8"></script>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919;
+  --text-secondary: #666666; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230; --link: #1b64be;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef;
+    --text-secondary: #9c9c9c; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --link: #84b9f3;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 15px/1.55 $font;
+  font-variant-numeric: tabular-nums;
+}
+main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0 0 8px; }
+h2 { font-size: 18px; margin: 40px 0 12px; }
+p { margin: 0 0 12px; }
+a { color: var(--link); }
+.lede { color: var(--text-secondary); max-width: 760px; }
+.links { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 28px 0 8px; }
+.tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; }
+.tile { padding: 16px 20px; position: relative; }
+.tile-label { color: var(--text-secondary); font-size: 13px; }
+.tile-value { font-size: 32px; font-weight: 600; line-height: 1.2; margin: 4px 0; }
+.tile-note { color: var(--text-secondary); font-size: 13px; }
+.swatch { position: absolute; top: 20px; right: 20px; width: 12px; height: 12px; border-radius: 3px; }
+.swatch.neuralprophet { background: var(--series-1); }
+.swatch.temporalgnn { background: var(--series-2); }
+.verdict { font-size: 16px; margin: 12px 0 0; }
+.controls { display: flex; align-items: center; gap: 10px; margin: 32px 0 12px; }
+.controls label { color: var(--text-secondary); font-size: 13px; }
+select { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.card { padding: 8px; margin: 0 0 16px; }
+.chart { height: 380px; }
+.chart.small { height: 320px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.pair .card { margin: 0; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+thead th { color: var(--text-secondary); font-weight: 500; font-size: 13px; }
+tbody th { font-weight: 400; }
+th.num, td.num { text-align: right; }
+.table-wrap { overflow-x: auto; border-radius: 12px; }
+td.best { font-weight: 600; }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+ul { padding-left: 20px; margin: 0; }
+li { margin: 0 0 6px; }
+footer { color: var(--text-secondary); font-size: 13px; margin-top: 40px; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } h1 { font-size: 23px; } .lower { display: none; } th, td { padding: 8px 10px; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+<h1>Short-term electricity forecasting: NeuralProphet vs a temporal graph neural network</h1>
+<p class="lede">Both models forecast the next 24 hours of German electricity Load and of Solar, onshore Wind and offshore Wind Generation, from each midnight over $backtest_from to $backtest_to 2019. They are tuned on the same budget and scored the same way.</p>
+<div class="links"><a href="$repo_url">Code on GitHub</a><a href="$app_url">Explore in the interactive app</a><a href="$adr_url">How the comparison is kept fair</a></div>
+
+<div class="tiles">$tiles</div>
+<p class="verdict"><strong>$best</strong> has $lower_by lower error than $other over the 14 Backtest days.</p>
+
+<div class="controls"><label for="bus">Bus</label><select id="bus">$options</select></div>
+<div class="card"><div id="forecast" class="chart"></div></div>
+<div class="pair">
+  <div class="card"><div id="daily" class="chart small"></div></div>
+  <div class="card"><div id="horizon" class="chart small"></div></div>
+</div>
+
+<h2>Scorecard</h2>
+$scorecard
+
+<h2>Tuning</h2>
+<p class="lede">Each model got $n_trials Optuna trials, trained on $train_from to $train_to and scored on $validation_from to $validation_to. The best trial was retrained through $validation_to and scored once on the Backtest above. Every trial is tracked in MLflow.</p>
+<div class="card"><div id="trials" class="chart small"></div></div>
+
+<h2>How it was compared</h2>
+<ul>
+<li>Data: hourly MW for Germany in 2019 from <a href="$opsd_url">Open Power System Data</a> (CC-BY 4.0), as 4 Buses: Load, Solar, Wind onshore, Wind offshore. Net Load is Load minus the three Generation Buses.</li>
+<li>Each forecast covers the $horizon hours after a midnight (UTC) and sees only the $lookback hours before it. There is one forecast per day, 14 in all, with no retraining between days.</li>
+<li>NeuralProphet trains one model per Bus. The A3T-GCN graph network forecasts all Buses at once, over a graph weighted by how the Buses correlate in the training data.</li>
+<li>Both train on MSE with an equal tuning budget, and both are scored with the same code: MAE and RMSE per Bus, over all Buses, and on Net Load.</li>
+</ul>
+
+<footer>Trained $trained. Data: Open Power System Data, CC-BY 4.0.</footer>
+</main>
+</div>
+<script>
+const FIGURES = $figures;
+const CONFIG = {displaylogo: false, responsive: true, modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d"]};
+const dark = window.matchMedia("(prefers-color-scheme: dark)");
+const select = document.getElementById("bus");
+function theme() { return dark.matches ? "dark" : "light"; }
+function draw() {
+  const t = FIGURES[theme()];
+  for (const name of ["forecast", "daily", "horizon"]) {
+    Plotly.react(name, t[name][select.value].data, t[name][select.value].layout, CONFIG);
+  }
+  Plotly.react("trials", t.trials.data, t.trials.layout, CONFIG);
+}
+select.addEventListener("change", draw);
+dark.addEventListener("change", draw);
+draw();
+</script>
+</body>
+</html>

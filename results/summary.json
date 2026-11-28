@@ -1,0 +1,92 @@
+{
+  "protocol": {
+    "train": [
+      "2019-01-01",
+      "2019-11-16"
+    ],
+    "validation": [
+      "2019-11-17",
+      "2019-11-30"
+    ],
+    "backtest": [
+      "2019-12-01",
+      "2019-12-14"
+    ],
+    "horizon_hours": 24,
+    "lookback_hours": 168,
+    "buses": {
+      "load": "load",
+      "solar": "generation",
+      "wind_onshore": "generation",
+      "wind_offshore": "generation"
+    }
+  },
+  "models": {
+    "neuralprophet": {
+      "label": "NeuralProphet",
+      "run_id": "1064cbf9130c451cb4858056ec1f306f",
+      "trained_at": "2026-11-28T21:48:22.056000+00:00",
+      "metrics": {
+        "MAE": 2346.085437709111,
+        "RMSE": 4069.769291533951,
+        "load_MAE": 1350.8499930245537,
+        "load_RMSE": 1696.1682426047125,
+        "solar_MAE": 751.4965788285647,
+        "solar_RMSE": 1170.5368841186284,
+        "wind_offshore_MAE": 1224.9743630886078,
+        "wind_offshore_RMSE": 1525.9857569597211,
+        "wind_onshore_MAE": 6057.020815894717,
+        "wind_onshore_RMSE": 7725.044498933595,
+        "net_load_MAE": 6548.039754488993,
+        "net_load_RMSE": 8239.237816544675
+      },
+      "params": {
+        "learning_rate": "0.009472387696052414",
+        "num_hidden_layers": "1",
+        "d_hidden": "61",
+        "ar_reg": "0.02626528266326427",
+        "growth": "off",
+        "daily_seasonality": "True",
+        "weekly_seasonality": "True",
+        "yearly_seasonality": "False",
+        "country_holidays": "DE",
+        "lookback": "168",
+        "horizon": "24",
+        "epochs": "30",
+        "seed": "0",
+        "best_trial": "5"
+      }
+    },
+    "temporalgnn": {
+      "label": "Temporal GNN",
+      "run_id": "5df09ca6c26f49a9920d47446a0eee08",
+      "trained_at": "2026-11-28T22:12:52.810000+00:00",
+      "metrics": {
+        "MAE": 4726.518672761463,
+        "RMSE": 6637.21938802693,
+        "load_MAE": 7671.07427687872,
+        "load_RMSE": 9178.186716019774,
+        "solar_MAE": 3137.5707259405226,
+        "solar_RMSE": 3464.1512377069566,
+        "wind_offshore_MAE": 1345.7737143380302,
+        "wind_offshore_RMSE": 1669.54991496328,
+        "wind_onshore_MAE": 6751.655973888579,
+        "wind_onshore_RMSE": 8785.43526006651,
+        "net_load_MAE": 11343.61727396647,
+        "net_load_RMSE": 13534.497899978802
+      },
+      "params": {
+        "out_channels": "34",
+        "learning_rate": "0.0051902630176951636",
+        "batch_size": "32",
+        "lookback": "168",
+        "horizon": "24",
+        "epochs": "20",
+        "seed": "0",
+        "stride": "3",
+        "net_load_weight": "0.0",
+        "best_trial": "0"
+      }
+    }
+  }
+}

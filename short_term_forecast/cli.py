@@ -3,7 +3,9 @@ The ``stf`` command line:
 
     stf data                        download the German 2019 data from OPSD
     stf train --model temporalgnn   tune, train and score one model
-    stf all                         both models, downloading data if missing
+    stf export                      write results/ from the latest MLflow runs
+    stf all                         both models, then export; downloads data
+                                    if missing
 """
 
 import argparse
@@ -36,6 +38,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
+    commands.add_parser("export", help="write results/ from MLflow")
     data = commands.add_parser("data", help="download the OPSD data")
     data.add_argument("--source", help="URL or path of the OPSD 60-minute CSV")
 
@@ -58,6 +61,12 @@ def main(argv: list[str] | None = None) -> None:
         print(f"wrote {path}")
         return
 
+    if args.command == "export":
+        from short_term_forecast.export import export
+
+        print(f"wrote {export()}")
+        return
+
     from short_term_forecast.training import MODELS, train
 
     if args.command == "all" and not c.DATA_FILE.exists():
@@ -69,6 +78,10 @@ def main(argv: list[str] | None = None) -> None:
             f"{model} backtest: RMSE {metrics['RMSE']:,.0f} MW, "
             f"net load RMSE {metrics['net_load_RMSE']:,.0f} MW"
         )
+    if args.command == "all":
+        from short_term_forecast.export import export
+
+        print(f"wrote {export()}")
 
 
 if __name__ == "__main__":

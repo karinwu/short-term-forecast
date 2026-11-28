@@ -7,8 +7,12 @@ protocol (docs/adr/0001-model-comparison-protocol.md):
 2. The best hyperparameters are trained once on TRAIN_AND_VALIDATION and
    scored on the BACKTEST days, in one MLflow run tagged ``stage=final``,
    with the model, the forecasts, the code and the environment.
+
+All runs of one call share a ``study`` tag, so the trials behind a final run
+can be found again.
 """
 
+import uuid
 from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
@@ -112,14 +116,19 @@ def _resolve(path: str) -> str:
     return str(path if Path(path).is_absolute() else c.ROOT_DIR / path)
 
 
-def make_tracker(conf: DictConfig, stage: str) -> MLFlowTracker:
+def tracking_uri(conf: DictConfig) -> str:
+    """The tracker config's URI, with a relative sqlite path made absolute."""
     uri = conf.tracking_uri
     prefix = "sqlite:///"
     if uri.startswith(prefix):
         uri = prefix + _resolve(uri.removeprefix(prefix))
+    return uri
+
+
+def make_tracker(conf: DictConfig, stage: str) -> MLFlowTracker:
     return MLFlowTracker(
         experiment_name=conf.experiment_name,
-        tracking_uri=uri,
+        tracking_uri=tracking_uri(conf),
         to_track=conf[stage],
         artifact_location=Path(_resolve(conf.artifact_location)).as_uri(),
     )
@@ -153,11 +162,12 @@ def train(
     conf = load_config(model)
     tracker_conf = load_config("tracker")
     fixed = fixed_params(model, conf)
+    study_id = uuid.uuid4().hex
 
     def objective(trial: optuna.Trial) -> float:
         params = suggest(trial, conf.search_space)
         tracker = make_tracker(tracker_conf, "trial")
-        tags = {"model": model, "stage": "trial"}
+        tags = {"model": model, "stage": "trial", "study": study_id}
         with tracker.start_run(f"{model}-trial-{trial.number}", tags):
             forecaster = make_forecaster(model, conf, params)
             forecaster.fit(buses, bt.TRAIN)
@@ -176,7 +186,7 @@ def train(
 
     params = study.best_params
     tracker = make_tracker(tracker_conf, "final")
-    tags = {"model": model, "stage": "final"}
+    tags = {"model": model, "stage": "final", "study": study_id}
     with tracker.start_run(f"{model}-final", tags):
         forecaster = make_forecaster(model, conf, params)
         forecaster.fit(buses, bt.TRAIN_AND_VALIDATION)

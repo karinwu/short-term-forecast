@@ -12,6 +12,13 @@ This project demonstrates how to:
 
 * Ensure reproducibility, scalability, and experiment tracking using MLflow.
 
+## 📈 Results
+**[See the results page](https://huggingface.co/spaces/karinwu/short-term-forecast)**, or explore them in the [interactive app](https://huggingface.co/spaces/karinwu/short-term-forecast-app).
+
+![German Net Load, Dec 1 to 14 2019: actual vs 24-hour forecasts of NeuralProphet and the temporal GNN](results/backtest.png)
+
+Over 14 days of 24-hour forecasts (Dec 1 to 14 2019), NeuralProphet has 39% lower RMSE than the A3T-GCN temporal GNN: 4.1 GW vs 6.6 GW over all Buses, and 8.2 GW vs 13.5 GW on Net Load. NeuralProphet has the lower error on every Bus. The GNN's forecasts follow the daily cycle poorly, which is visible above.
+
 ## 🛠️ Setup
 Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 
@@ -27,7 +34,15 @@ uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse runs
 uv run stf data                          # download German 2019 data from OPSD (optional)
 uv run stf train --model neuralprophet   # tune, train and score one model
 uv run stf train --model temporalgnn
-uv run stf all                           # both models
+uv run stf all                           # both models, then export
+uv run stf export                        # write results/ from the latest MLflow runs
+```
+
+`results/` is committed. When it changes on `main`, GitHub Actions deploys both Hugging Face Spaces once CI passes. To preview them locally:
+
+```bash
+uv run --group app python app/build_site.py --out dist   # dist/static/index.html
+uv run --group app streamlit run app/streamlit_app.py
 ```
 
 Each model is tuned with Optuna (10 trials by default, `--n-trials`), and every trial is logged to MLflow. The best hyperparameters are then trained once and scored on the Backtest. The rules that keep the comparison fair are in [docs/adr/0001-model-comparison-protocol.md](docs/adr/0001-model-comparison-protocol.md), and the terms are defined in [GLOSSARY.md](GLOSSARY.md).
