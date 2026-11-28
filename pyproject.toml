@@ -11,13 +11,16 @@ dependencies = [
     "numpy",
     "omegaconf>=2.3",
     "optuna>=4.1",
-    "pandas>=2.1",
+    # neuralprophet 0.9 uses Series.view, removed in pandas 3.
+    "pandas>=2.1,<3",
     "pyrootutils>=1.0.4",
     "pytorch-lightning>=2.0",
     "torch>=2.0",
     "torch-geometric>=2.5",
-    "torchmetrics",
 ]
+
+[project.scripts]
+stf = "short_term_forecast.cli:main"
 
 [dependency-groups]
 dev = [
@@ -61,4 +64,11 @@ filterwarnings = [
     "ignore::sqlalchemy.exc.SADeprecationWarning",
     # Raised by torch_geometric at import time.
     "ignore:`torch.jit.script` is deprecated:FutureWarning",
+    # Lightning hints (GPU unused, few workers, no logger) and NeuralProphet's
+    # own pandas deprecations.
+    "ignore::lightning_fabric.utilities.warnings.PossibleUserWarning",
+    "ignore::UserWarning:pytorch_lightning.*",
+    "ignore::FutureWarning:neuralprophet.*",
+    "ignore:Any type hint is inferred:UserWarning",
+    "ignore:.isinstance.treespec, LeafSpec.. is deprecated",
 ]

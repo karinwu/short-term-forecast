@@ -1,4 +1,8 @@
+# MLflow tracking for the Model Comparison. Relative paths are resolved
+# against the project root.
 tracking_uri: sqlite:///mlflow.db
+artifact_location: mlartifacts
+experiment_name: model-comparison
 track_dict:
   code: &dict_code
     name: code
@@ -29,10 +33,21 @@ track_dict:
     description: loss function weights
     artifact_file: weights.json
     type: artifacts
-to_track:
+  forecasts: &dict_forecasts
+    name: forecasts
+    description: Backtest forecasts and actuals per origin, hour and Bus
+    artifact_file: forecasts.csv
+    type: artifacts
+# Each Optuna trial, scored on the validation days.
+trial:
+  - *dict_params
+  - *dict_metrics
+# The tuned model, scored on the Backtest.
+final:
   - *dict_code
   - *dict_environment
   - *dict_model
   - *dict_metrics
   - *dict_params
   - *dict_weights
+  - *dict_forecasts
