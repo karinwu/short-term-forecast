@@ -24,7 +24,7 @@ uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse runs
 
 ## 🔁 Reproduce
 ```bash
-uv run stf data                          # download German 2019 data from OPSD (optional, it is committed)
+uv run stf data                          # download German 2019 data from OPSD (optional)
 uv run stf train --model neuralprophet   # tune, train and score one model
 uv run stf train --model temporalgnn
 uv run stf all                           # both models
