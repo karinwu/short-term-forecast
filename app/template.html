@@ -83,7 +83,7 @@ footer { color: var(--text-secondary); font-size: 13px; margin-top: 40px; }
 <main>
 <h1>Short-term electricity forecasting: NeuralProphet vs a temporal graph neural network</h1>
 <p class="lede">Both models forecast the next 24 hours of German electricity Load and of Solar, onshore Wind and offshore Wind Generation, from each midnight over $backtest_from to $backtest_to 2019. They are tuned on the same budget and scored the same way.</p>
-<div class="links"><a href="$repo_url">Code on GitHub</a><a href="$adr_url">How the comparison is kept fair</a></div>
+<div class="links"><a href="$repo_url" target="_blank" rel="noopener">Code on GitHub</a><a href="$adr_url" target="_blank" rel="noopener">How the comparison is kept fair</a></div>
 
 <div class="tiles">$tiles</div>
 <p class="verdict"><strong>$best</strong> has $lower_by lower error than $other over the 14 Backtest days.</p>
@@ -107,7 +107,7 @@ $runs
 
 <h2>How it was compared</h2>
 <ul>
-<li>Data: hourly MW for Germany in 2019 from <a href="$opsd_url">Open Power System Data</a> (CC-BY 4.0), as 4 Buses: Load, Solar, Wind onshore, Wind offshore. Net Load is Load minus the three Generation Buses.</li>
+<li>Data: hourly MW for Germany in 2019 from <a href="$opsd_url" target="_blank" rel="noopener">Open Power System Data</a> (CC-BY 4.0), as 4 Buses: Load, Solar, Wind onshore, Wind offshore. Net Load is Load minus the three Generation Buses.</li>
 <li>Each forecast covers the $horizon hours after a midnight (UTC) and sees only the $lookback hours before it. There is one forecast per day, 14 in all, with no retraining between days.</li>
 <li>NeuralProphet trains one model per Bus. The A3T-GCN graph network forecasts all Buses at once, over a graph weighted by how the Buses correlate in the training data.</li>
 <li>Both train on MSE with an equal tuning budget, and both are scored with the same code: MAE and RMSE per Bus, over all Buses, and on Net Load.</li>
