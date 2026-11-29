@@ -31,8 +31,8 @@ Each model made a 24-hour forecast from every midnight of Dec 1 to 14 2019, 14 f
 | Wind onshore | **7.73** | 8.79 |
 | Wind offshore | **1.53** | 1.67 |
 
-## 🏆 Conclusion
-**NeuralProphet is the clear winner.** Its error is 39% lower over all Buses, and it is more accurate on every Bus. The gap is largest on Load (5x) and Solar (3x), the two series with a strong daily rhythm. On Wind, the two are close.
+## Conclusion
+🏆 **NeuralProphet is the clear winner.** Its error is 39% lower over all Buses, and it is more accurate on every Bus. The gap is largest on Load (5x) and Solar (3x), the two series with a strong daily rhythm. On Wind, the two are close.
 
 ### Why the graph neural network falls behind
 These are diagnoses from the results and the code. They have not yet been tested one by one, for example by removing a single cause and re-running the comparison.
