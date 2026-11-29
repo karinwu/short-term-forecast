@@ -6,6 +6,8 @@ This repository compares two methods for short-term electricity forecasting: pre
 
 Both are tuned, trained and scored under the same rules, and every run is tracked with MLflow.
 
+Examples at **[Hugging Face](https://huggingface.co/spaces/karinwu/short-term-forecast)**
+
 # Overview
 This project demonstrates how to:
 
@@ -38,7 +40,7 @@ Every model forecasts the next 24 hours from each midnight, using the previous 1
 `short_term_forecast/data/temporalgnn_data.py` builds the GNN inputs: a fully connected graph of the Buses, weighted by the absolute correlation of their series on training data, per-Bus standardisation, and 168h/24h windows.
 
 ## 📈 Results
-**[See the results page](https://huggingface.co/spaces/karinwu/short-term-forecast)**: interactive charts for every Bus, the scorecard and the tuning history.
+**[Hugging Face](https://huggingface.co/spaces/karinwu/short-term-forecast)**: interactive charts for every Bus, the scorecard and the tuning history.
 
 ![German Net Load, Dec 1 to 14 2019: actual vs 24-hour forecasts of NeuralProphet and the temporal GNN](results/backtest.png)
 
