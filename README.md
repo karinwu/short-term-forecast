@@ -6,7 +6,7 @@ This repository compares two methods for short-term electricity forecasting: pre
 
 Both are tuned, trained and scored under the same rules, and every run is tracked with MLflow.
 
-# 🚀 Overview
+# Overview
 This project demonstrates how to:
 
 * Structure and organize a data science project within an MLOps pipeline.
@@ -14,6 +14,28 @@ This project demonstrates how to:
 * Compare forecasting methods fairly: same data, same forecast horizon, same tuning budget and the same evaluation code.
 
 * Ensure reproducibility and experiment tracking using MLflow, uv and CI.
+
+## Models
+
+### NeuralProphet
+`NeuralProphet` is built on PyTorch and combines neural networks with traditional time-series components, inspired by Facebook Prophet and AR-Net. `neuralprophet_model.py` trains one model per Bus with `n_lags=168` and `n_forecasts=24`.
+
+### Temporal Graph Neural Network (A3T-GCN)
+`temporalgnn_model.py` is a PyTorch Lightning implementation of the A3T-GCN model, which combines graph convolutional networks (GCN) with temporal attention to capture dependencies between Buses and over time. It forecasts every Bus at once. The batched layer is vendored from PyTorch Geometric Temporal in `a3tgcn.py`. An optional Net Load loss can be weighted in through `configs/temporalgnn.yaml`.
+
+## Data
+
+Hourly MW for Germany in 2019 from [Open Power System Data](https://data.open-power-system-data.org/time_series/2020-10-06) (CC-BY 4.0), as 4 Buses: Load, Solar, Wind Onshore and Wind Offshore. The data is in `data/de_2019.csv`, and `short_term_forecast/data/opsd.py` regenerates it.
+
+| Period | Days (UTC) | Used for |
+|---|---|---|
+| Train | Jan 1 to Nov 16 | Training during tuning |
+| Validation | Nov 17 to Nov 30 | Scoring Optuna trials |
+| Backtest | Dec 1 to Dec 14 | Final scores, after retraining on Train + Validation |
+
+Every model forecasts the next 24 hours from each midnight, using the previous 168 hours. Scores are MAE and RMSE per Bus, over all Buses, and on Net Load (Load minus Generation).
+
+`short_term_forecast/data/temporalgnn_data.py` builds the GNN inputs: a fully connected graph of the Buses, weighted by the absolute correlation of their series on training data, per-Bus standardisation, and 168h/24h windows.
 
 ## 📈 Results
 **[See the results page](https://huggingface.co/spaces/karinwu/short-term-forecast)**: interactive charts for every Bus, the scorecard and the tuning history.
@@ -88,24 +110,3 @@ Each model is tuned with Optuna (10 trials by default, `--n-trials`), and every 
 
 `stf export` copies every trial's hyperparameters and validation errors into `results/trials.csv`. The results page shows them in its **Experiment tracking (MLflow)** section: validation RMSE per trial, a parallel-coordinates chart that traces each trial from its hyperparameters to its error (drag along an axis to filter, as in MLflow's compare view), and a table of every run with the best one marked. To browse the full MLflow UI locally, run `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db`.
 
-## 🧩 Data
-
-Hourly MW for Germany in 2019 from [Open Power System Data](https://data.open-power-system-data.org/time_series/2020-10-06) (CC-BY 4.0), as 4 Buses: Load, Solar, Wind Onshore and Wind Offshore. The data is in `data/de_2019.csv`, and `short_term_forecast/data/opsd.py` regenerates it.
-
-| Period | Days (UTC) | Used for |
-|---|---|---|
-| Train | Jan 1 to Nov 16 | Training during tuning |
-| Validation | Nov 17 to Nov 30 | Scoring Optuna trials |
-| Backtest | Dec 1 to Dec 14 | Final scores, after retraining on Train + Validation |
-
-Every model forecasts the next 24 hours from each midnight, using the previous 168 hours. Scores are MAE and RMSE per Bus, over all Buses, and on Net Load (Load minus Generation).
-
-`short_term_forecast/data/temporalgnn_data.py` builds the GNN inputs: a fully connected graph of the Buses, weighted by the absolute correlation of their series on training data, per-Bus standardisation, and 168h/24h windows.
-
-## 🧠 Models
-
-#### NeuralProphet
-`NeuralProphet` is built on PyTorch and combines neural networks with traditional time-series components, inspired by Facebook Prophet and AR-Net. `neuralprophet_model.py` trains one model per Bus with `n_lags=168` and `n_forecasts=24`.
-
-#### Temporal Graph Neural Network (A3T-GCN)
-`temporalgnn_model.py` is a PyTorch Lightning implementation of the A3T-GCN model, which combines graph convolutional networks (GCN) with temporal attention to capture dependencies between Buses and over time. It forecasts every Bus at once. The batched layer is vendored from PyTorch Geometric Temporal in `a3tgcn.py`. An optional Net Load loss can be weighted in through `configs/temporalgnn.yaml`.
