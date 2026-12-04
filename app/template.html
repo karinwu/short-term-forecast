@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NeuralProphet vs Temporal GNN: 24-hour electricity forecasts</title>
-<meta name="description" content="Side-by-side comparison of NeuralProphet and an A3T-GCN temporal graph neural network forecasting German load, solar and wind 24 hours ahead.">
+<title>24-hour electricity forecasts: trained models vs Foundation Models</title>
+<meta name="description" content="NeuralProphet, an A3T-GCN temporal graph neural network, and the zero-shot Foundation Models Chronos-2 and TimesFM 2.5 forecasting German load, solar and wind 24 hours ahead, scored against Seasonal Naive.">
 <script src="$plotly_js" charset="utf-8"></script>
 <style>
 .viz-root {
   color-scheme: light;
   --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919;
   --text-secondary: #666666; --border: rgba(11,11,11,0.10);
-  --series-1: #257de0; --series-2: #f47230; --link: #1b64be;
+  --link: #1b64be;
 }
 @media (prefers-color-scheme: dark) {
   .viz-root {
     color-scheme: dark;
     --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef;
     --text-secondary: #9c9c9c; --border: rgba(255,255,255,0.10);
-    --series-1: #338ced; --series-2: #e76624; --link: #84b9f3;
+    --link: #84b9f3;
   }
 }
 * { box-sizing: border-box; }
@@ -31,26 +31,27 @@ body { margin: 0; }
 main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
 h1 { font-size: 28px; line-height: 1.25; margin: 0 0 8px; }
 h2 { font-size: 18px; margin: 40px 0 12px; }
+h3 { font-size: 15px; margin: 24px 0 10px; }
+.note { color: var(--text-secondary); font-size: 13px; margin: 8px 0 0; max-width: 760px; }
 p { margin: 0 0 12px; }
 a { color: var(--link); }
 .lede { color: var(--text-secondary); max-width: 760px; }
 .links { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0 0; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 28px 0 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 28px 0 8px; }
 .tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; }
 .tile { padding: 16px 20px; position: relative; }
-.tile-label { color: var(--text-secondary); font-size: 13px; }
-.tile-value { font-size: 32px; font-weight: 600; line-height: 1.2; margin: 4px 0; }
+.tile-label { color: var(--text-secondary); font-size: 13px; padding-right: 18px; }
+.tile-value { font-size: 26px; font-weight: 600; line-height: 1.2; margin: 4px 0; }
 .tile-note { color: var(--text-secondary); font-size: 13px; }
 .swatch { position: absolute; top: 20px; right: 20px; width: 12px; height: 12px; border-radius: 3px; }
-.swatch.neuralprophet { background: var(--series-1); }
-.swatch.temporalgnn { background: var(--series-2); }
+$series_css
 .verdict { font-size: 16px; margin: 12px 0 0; }
 .controls { display: flex; align-items: center; gap: 10px; margin: 32px 0 12px; }
 .controls label { color: var(--text-secondary); font-size: 13px; }
 select { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
 .card { padding: 8px; margin: 0 0 16px; }
-.chart { height: 380px; }
-.chart.small { height: 320px; }
+.chart { height: 420px; }
+.chart.small { height: 400px; }
 .chart.parcoords { height: 420px; min-width: 760px; }
 .card.scroll { overflow-x: auto; }
 .runs { margin: 0 0 16px; }
@@ -67,7 +68,7 @@ code { font-size: 13px; }
 table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
 thead th { color: var(--text-secondary); font-weight: 500; font-size: 13px; }
-tbody th { font-weight: 400; }
+tbody th { font-weight: 400; white-space: nowrap; }
 th.num, td.num { text-align: right; }
 .table-wrap { overflow-x: auto; border-radius: 12px; }
 td.best { font-weight: 600; }
@@ -75,18 +76,19 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 ul { padding-left: 20px; margin: 0; }
 li { margin: 0 0 6px; }
 footer { color: var(--text-secondary); font-size: 13px; margin-top: 40px; }
-@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } h1 { font-size: 23px; } .lower { display: none; } th, td { padding: 8px 10px; } }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } h1 { font-size: 23px; } th, td { padding: 8px 10px; } .tiles { grid-template-columns: 1fr 1fr; gap: 8px; } .tile { padding: 12px 14px; } .tile-value { font-size: 20px; } .swatch { top: 14px; right: 14px; } .chart, .chart.small { height: 600px; } }
 </style>
 </head>
 <body>
 <div class="viz-root">
 <main>
-<h1>Short-term electricity forecasting: NeuralProphet vs a temporal graph neural network</h1>
-<p class="lede">Both models forecast the next 24 hours of German electricity Load and of Solar, onshore Wind and offshore Wind Generation, from each midnight over $backtest_from to $backtest_to 2019. They are tuned on the same budget and scored the same way.</p>
-<div class="links"><a href="$repo_url" target="_blank" rel="noopener">Code on GitHub</a><a href="$adr_url" target="_blank" rel="noopener">How the comparison is kept fair</a></div>
+<h1>Short-term electricity forecasting: trained models vs zero-shot Foundation Models</h1>
+<p class="lede">Every model forecasts the next 24 hours of German electricity Load and of Solar, onshore Wind and offshore Wind Generation, from each midnight over $backtest_from to $backtest_to 2019, and is scored the same way. NeuralProphet and a temporal graph neural network are tuned and trained here; Chronos-2 and TimesFM 2.5 are used as published, with no training; Seasonal Naive, the same hour one week earlier, is the reference.</p>
+<div class="links"><a href="$repo_url" target="_blank" rel="noopener">Code on GitHub</a><a href="$adr_url" target="_blank" rel="noopener">How the comparison is kept fair</a><a href="$foundation_adr_url" target="_blank" rel="noopener">Why no fine-tuning</a></div>
 
 <div class="tiles">$tiles</div>
-<p class="verdict"><strong>$best</strong> has $lower_by lower error than $other over the 14 Backtest days.</p>
+<p class="verdict">$verdict</p>
+<p class="note">Tiles show RMSE over all Buses. Charts show the best model of each kind; click a name in a legend to show the others. Shaded bands are the 10% to 90% range of each Foundation Model's Quantile Forecast.</p>
 
 <div class="controls"><label for="bus">Bus</label><select id="bus">$options</select></div>
 <div class="card"><div id="forecast" class="chart"></div></div>
@@ -99,7 +101,7 @@ footer { color: var(--text-secondary); font-size: 13px; margin-top: 40px; }
 $scorecard
 
 <h2>Experiment tracking (MLflow)</h2>
-<p class="lede">Each model got $n_trials Optuna trials, trained on $train_from to $train_to and scored on $validation_from to $validation_to. Every trial is an MLflow run that logs its hyperparameters and validation errors. The best trial was retrained through $validation_to and scored once on the Backtest above; that final run also logs the model, the code, the environment (<code>pyproject.toml</code>, <code>uv.lock</code>), the loss weights and the Backtest forecasts.</p>
+<p class="lede">Each trained model got $n_trials Optuna trials, trained on $train_from to $train_to and scored on $validation_from to $validation_to. Every trial is an MLflow run that logs its hyperparameters and validation errors. The best trial was retrained through $validation_to and scored once on the Backtest above; that final run also logs the model, the code, the environment (<code>pyproject.toml</code>, <code>uv.lock</code>), the loss weights and the Backtest forecasts. Seasonal Naive and the Foundation Models have nothing to tune: each has one MLflow run that logs its Validation and Backtest errors, the model id and pinned weights revision, the code, the environment and the forecasts. Their Validation RMSE is drawn as a dotted line.</p>
 <div class="card"><div id="trials" class="chart small"></div></div>
 <div class="controls"><label for="model">Model</label><select id="model">$model_options</select></div>
 <div class="card scroll"><div id="hparams" class="chart parcoords"></div></div>
@@ -108,12 +110,13 @@ $runs
 <h2>How it was compared</h2>
 <ul>
 <li>Data: hourly MW for Germany in 2019 from <a href="$opsd_url" target="_blank" rel="noopener">Open Power System Data</a> (CC-BY 4.0), as 4 Buses: Load, Solar, Wind onshore, Wind offshore. Net Load is Load minus the three Generation Buses.</li>
-<li>Each forecast covers the $horizon hours after a midnight (UTC) and sees only the $lookback hours before it. There is one forecast per day, 14 in all, with no retraining between days.</li>
-<li>NeuralProphet trains one model per Bus. The A3T-GCN graph network forecasts all Buses at once, over a graph weighted by how the Buses correlate in the training data.</li>
-<li>Both train on MSE with an equal tuning budget, and both are scored with the same code: MAE and RMSE per Bus, over all Buses, and on Net Load.</li>
+<li>Each forecast covers the $horizon hours after a midnight (UTC) and sees only the $lookback hours before it (a Lookback of $lookback hours). The Foundation Models are also scored with a 2048-hour Lookback, because a trained model learns from the whole year while a zero-shot model sees only its Lookback. There is one forecast per day, 14 in all, with no retraining between days.</li>
+<li>NeuralProphet trains one model per Bus. The A3T-GCN graph network forecasts all Buses at once, over a graph weighted by how the Buses correlate in the training data. Both train on MSE with an equal tuning budget.</li>
+<li>Chronos-2 (Amazon) and TimesFM 2.5 (Google) are pretrained Foundation Models with free Apache-2.0 weights, used zero-shot: no fine-tuning, no tuning. Chronos-2 forecasts the 4 Buses jointly; TimesFM 2.5 forecasts each on its own. Their published pretraining data contains no German grid data, but parts of it are not published, so some leakage cannot be ruled out.</li>
+<li>Every model is scored with the same code: MAE and RMSE per Bus, over all Buses and on Net Load, and Skill against Seasonal Naive. Quantile Forecasts are also scored with weighted quantile loss and 80% interval coverage.</li>
 </ul>
 
-<footer>Trained $trained. Data: Open Power System Data, CC-BY 4.0.</footer>
+<footer>Last run $trained. Data: Open Power System Data, CC-BY 4.0.</footer>
 </main>
 </div>
 <script>
