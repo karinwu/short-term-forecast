@@ -46,7 +46,6 @@ _Avoid_: Benchmark, leaderboard
 
 **Foundation Model**:
 A forecasting model pretrained on many unrelated time series and used here as published, without any training on this project's data. It forecasts a **Bus** from its recent history alone.
-_Avoid_: TSFM (in prose), pretrained model, zero-shot model
 
 **Lookback**:
 How many hours before a forecast's midnight a model reads to make that forecast: 168 for every model, and also 2048 for each **Foundation Model**.
