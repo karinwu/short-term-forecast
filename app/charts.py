@@ -568,6 +568,7 @@ def scorecard(results: Results) -> pd.DataFrame:
             results.label(m): results.metric(m, key) / 1000
             for m in results.models
         }
+        low, high = min(values.values()), max(values.values())
         rows.append(
             {
                 "Metric": label,
