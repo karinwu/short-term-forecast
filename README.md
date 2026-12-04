@@ -3,7 +3,7 @@ This repository compares methods for short-term electricity forecasting: predict
 
 * **NeuralProphet**: a time-series model that combines trend and daily, weekly and yearly seasonality with an autoregressive neural network. It trains one model per series.
 * **A3T-GCN temporal graph neural network**: treats the four series as connected nodes of a graph and forecasts them all at once, using graph convolutions, recurrent units and attention over time.
-* **Chronos-2 and TimesFM 2.5**: pretrained time series Foundation Models, used zero-shot (no training, no fine-tuning). They also give Quantile Forecasts: the 10% to 90% range of where each hour will land.
+* **Chronos-2 and TimesFM 2.5**: pretrained Time Series Foundation Models ([TSFM](https://tsfm.ai/)), used zero-shot (no training, no fine-tuning). They also give Quantile Forecasts: the 10% to 90% range of where each hour will land.
 * **Seasonal Naive**: the same hour one week earlier. The reference every other model must beat.
 
 All are scored under the same rules, and every run is tracked with MLflow.
