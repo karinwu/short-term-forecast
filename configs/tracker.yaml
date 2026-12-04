@@ -51,3 +51,11 @@ final:
   - *dict_params
   - *dict_weights
   - *dict_forecasts
+# Seasonal Naive and the zero-shot Foundation Models: nothing trained to log,
+# scored on the Validation days and the Backtest.
+untrained:
+  - *dict_code
+  - *dict_environment
+  - *dict_metrics
+  - *dict_params
+  - *dict_forecasts
