@@ -19,7 +19,7 @@ REPO_URL = "https://github.com/karinwu/short-term-forecast"
 PAGE_URL = "https://huggingface.co/spaces/karinwu/short-term-forecast"
 
 st.set_page_config(
-    page_title="NeuralProphet vs Temporal GNN", page_icon="⚡", layout="wide"
+    page_title="24-hour electricity forecasts", page_icon="⚡", layout="wide"
 )
 
 
@@ -46,21 +46,32 @@ def show(fig) -> None:
 base = results()
 theme = "dark" if st.context.theme.type == "dark" else "light"
 
-st.title("NeuralProphet vs a temporal graph neural network")
+st.title("Trained models vs zero-shot Foundation Models")
 st.caption(
     "24-hour forecasts of German Load, Solar and Wind from each midnight, "
-    f"scored on 14 days in December 2019. [Code]({REPO_URL}) · "
-    f"[Results page]({PAGE_URL})"
+    "scored on 14 days in December 2019 against Seasonal Naive, the same "
+    f"hour one week earlier. [Code]({REPO_URL}) · [Results page]({PAGE_URL})"
 )
 
 h = charts.headline(base)
-cols = st.columns(len(base.models) + 1)
-for col, model in zip(cols, base.models, strict=False):
-    col.metric(
-        f"{base.label(model)} RMSE", f"{h['rmse'][model] / 1000:.2f} GW"
+TILES_PER_ROW = 4
+for row in range(0, len(base.models), TILES_PER_ROW):
+    for col, model in zip(
+        st.columns(TILES_PER_ROW),
+        base.models[row : row + TILES_PER_ROW],
+        strict=False,
+    ):
+        col.metric(
+            f"{base.label(model)} RMSE", f"{h['rmse'][model] / 1000:.2f} GW"
+        )
+st.markdown(
+    f"**{base.label(h['best'])}** has {h['lower_by']:.0%} lower error than "
+    f"{base.label(h['rival'])}"
+    + (
+        f", and {h['skill']:.0%} lower than Seasonal Naive."
+        if h["skill"] is not None
+        else "."
     )
-cols[-1].metric(
-    f"{base.label(h['best'])} error is lower by", f"{h['lower_by']:.0%}"
 )
 
 origins = sorted(base.forecasts["origin"].dt.date.unique())
@@ -99,7 +110,7 @@ with tuning:
         "and validation errors. Filters above do not apply here."
     )
     show(charts.trials_figure(view, theme))
-    for model in models:
+    for model in [m for m in models if base.kind(m) == "trained"]:
         show(charts.hyperparameter_figure(base, model, theme))
         st.dataframe(
             charts.runs_table(base, model).style.format(
@@ -131,11 +142,39 @@ with scores:
                 st.caption(insight.title)
                 st.markdown(f"**{insight.value}**")
                 st.write(insight.text)
+    st.subheader("Backtest error (GW)")
     st.dataframe(
         charts.scorecard(base).style.format(
-            {"Lower by": "{:.0%}"}
-            | {base.label(m): "{:.2f}" for m in base.models}
+            {base.label(m): "{:.2f}" for m in base.models}
         ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.subheader("Skill vs Seasonal Naive")
+    st.caption(
+        "How much lower each model's error is than Seasonal Naive's. "
+        "Higher is better; below 0 is worse than Seasonal Naive."
+    )
+    skill = charts.skill_table(base)
+    st.dataframe(
+        skill.style.format("{:.0%}", subset=skill.columns[1:], na_rep="–"),
+        hide_index=True,
+        width="stretch",
+    )
+    st.subheader("Quantile Forecasts")
+    st.caption(
+        "Weighted quantile loss: lower is better. 80% interval coverage: "
+        "closest to 80% is best. Solar is scored on daylight hours only; "
+        "Net Load has no Quantile Forecast, since quantiles do not add up "
+        "across Buses."
+    )
+    quantiles = charts.quantile_scorecard(base)
+    coverage = quantiles["Metric"].str.contains("coverage")
+    columns = [base.label(m) for m in base.quantile_models]
+    st.dataframe(
+        quantiles.style.format(
+            "{:.3f}", subset=pd.IndexSlice[~coverage, columns]
+        ).format("{:.0%}", subset=pd.IndexSlice[coverage, columns]),
         hide_index=True,
         width="stretch",
     )

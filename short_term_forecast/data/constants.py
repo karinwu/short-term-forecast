@@ -31,6 +31,13 @@ ACTUAL = "actual"
 FORECAST = "forecast"
 MODEL = "model"
 
+# Quantile Forecasts: the levels every probabilistic model gives, and the
+# forecast table column of each (q10 ... q90). A model's point forecast is
+# its median, q50.
+QUANTILE_LEVELS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+QUANTILES = tuple(f"q{round(level * 100)}" for level in QUANTILE_LEVELS)
+MEDIAN = QUANTILE_LEVELS.index(0.5)
+
 # NeuralProphet column names.
 DS = "ds"
 Y = "y"
