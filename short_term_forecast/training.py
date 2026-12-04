@@ -10,6 +10,11 @@ protocol (docs/adr/0001-model-comparison-protocol.md):
 
 All runs of one call share a ``study`` tag, so the trials behind a final run
 can be found again.
+
+Untrained models (Seasonal Naive and the zero-shot Foundation Models, see
+docs/adr/0002-zero-shot-foundation-models.md) have nothing to tune or train:
+``score`` forecasts the VALIDATION and BACKTEST days and logs both in one
+``stage=final`` run, the Validation metrics prefixed ``validation_``.
 """
 
 import uuid
@@ -28,12 +33,30 @@ import short_term_forecast.data.constants as c
 from short_term_forecast.data.opsd import load_buses
 from short_term_forecast.evaluation import backtest as bt
 from short_term_forecast.mlflow_tracker import MLFlowTracker
+from short_term_forecast.model.foundation import (
+    Chronos2Forecaster,
+    TimesFMForecaster,
+)
 from short_term_forecast.model.neuralprophet_model import (
     NeuralProphetForecaster,
 )
+from short_term_forecast.model.seasonal_naive import (
+    ERROR_DAYS,
+    SEASON,
+    SeasonalNaiveForecaster,
+)
 from short_term_forecast.model.temporalgnn_model import TemporalGNNForecaster
 
-MODELS = ("neuralprophet", "temporalgnn")
+TRAINED = ("neuralprophet", "temporalgnn")
+LONG_LOOKBACK = 2048
+UNTRAINED = {
+    "seasonal_naive": SeasonalNaiveForecaster,
+    "chronos2_168": partial(Chronos2Forecaster, bt.LOOKBACK),
+    f"chronos2_{LONG_LOOKBACK}": partial(Chronos2Forecaster, LONG_LOOKBACK),
+    "timesfm_168": partial(TimesFMForecaster, bt.LOOKBACK),
+    f"timesfm_{LONG_LOOKBACK}": partial(TimesFMForecaster, LONG_LOOKBACK),
+}
+MODELS = (*TRAINED, *UNTRAINED)
 SELECTION_METRIC = "RMSE"
 MODEL_LOGGER = partial(mlflow.pytorch.log_model, serialization_format="pickle")
 
@@ -46,6 +69,18 @@ class Forecaster(Protocol):
     ) -> np.ndarray: ...
 
     def torch_modules(self) -> torch.nn.Module: ...
+
+
+class UntrainedForecaster(Protocol):
+    """Forecasts with nothing learned from this project's data."""
+
+    def forecast(
+        self, buses: pd.DataFrame, period: bt.Period
+    ) -> np.ndarray: ...
+
+    def forecast_quantiles(
+        self, buses: pd.DataFrame, period: bt.Period
+    ) -> np.ndarray: ...
 
 
 def load_config(name: str) -> DictConfig:
@@ -65,7 +100,7 @@ def make_forecaster(
             stride=conf.stride,
             seed=conf.seed,
         )
-    raise ValueError(f"unknown model {model}, expected one of {MODELS}")
+    raise ValueError(f"unknown model {model}, expected one of {TRAINED}")
 
 
 def fixed_params(model: str, conf: DictConfig) -> dict[str, Any]:
@@ -136,16 +171,61 @@ def make_tracker(conf: DictConfig, stage: str) -> MLFlowTracker:
 
 def evaluate(
     model: str,
-    forecaster: Forecaster,
+    forecaster: Forecaster | UntrainedForecaster,
     buses: pd.DataFrame,
     period: bt.Period,
 ) -> pd.DataFrame:
-    """Forecast every day of ``period`` and return the forecast table."""
+    """
+    Forecast every day of ``period`` and return the forecast table, with
+    quantile columns when the forecaster makes Quantile Forecasts.
+    """
+    quantiles = (
+        forecaster.forecast_quantiles(buses, period)
+        if hasattr(forecaster, "forecast_quantiles")
+        else None
+    )
     table = bt.forecast_table(
-        period.origins, forecaster.forecast(buses, period), buses
+        period.origins, forecaster.forecast(buses, period), buses, quantiles
     )
     table.insert(0, c.MODEL, model)
     return table
+
+
+def untrained_params(forecaster: UntrainedForecaster) -> dict[str, Any]:
+    if isinstance(forecaster, SeasonalNaiveForecaster):
+        return {
+            "season_hours": int(SEASON / pd.Timedelta(hours=1)),
+            "error_days": ERROR_DAYS,
+            "horizon": bt.HORIZON,
+        }
+    return forecaster.params()
+
+
+def score(model: str, buses: pd.DataFrame | None = None) -> dict[str, float]:
+    """
+    Score an untrained model on the Validation days and the Backtest, in
+    one MLflow run.
+
+    Returns:
+        The Backtest metrics.
+    """
+    buses = load_buses() if buses is None else buses
+    forecaster = UNTRAINED[model]()
+    tracker = make_tracker(load_config("tracker"), "untrained")
+    tags = {"model": model, "stage": "final", "study": uuid.uuid4().hex}
+    with tracker.start_run(f"{model}-final", tags):
+        validation = bt.score(
+            evaluate(model, forecaster, buses, bt.VALIDATION)
+        )
+        forecasts = evaluate(model, forecaster, buses, bt.BACKTEST)
+        metrics = bt.score(forecasts)
+        tracker.log_and_end(
+            metrics=metrics
+            | {f"validation_{k}": v for k, v in validation.items()},
+            params=untrained_params(forecaster),
+            forecasts=forecasts,
+        )
+    return metrics
 
 
 def train(
@@ -153,11 +233,13 @@ def train(
 ) -> dict[str, float]:
     """
     Tune ``model`` with Optuna, then train it on TRAIN_AND_VALIDATION and
-    score it on the Backtest.
+    score it on the Backtest. An untrained model is only scored.
 
     Returns:
         The Backtest metrics.
     """
+    if model in UNTRAINED:
+        return score(model, buses)
     buses = load_buses() if buses is None else buses
     conf = load_config(model)
     tracker_conf = load_config("tracker")

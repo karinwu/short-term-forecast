@@ -3,8 +3,9 @@ The ``stf`` command line:
 
     stf data                        download the German 2019 data from OPSD
     stf train --model temporalgnn   tune, train and score one model
+    stf train --model chronos2_2048 score an untrained model (no tuning)
     stf export                      write results/ from the latest MLflow runs
-    stf all                         both models, then export; downloads data
+    stf all                         every model, then export; downloads data
                                     if missing
 """
 
@@ -16,10 +17,24 @@ import warnings
 import short_term_forecast.data.constants as c
 
 N_TRIALS = 10
+# Kept in step with training.MODELS, which is slow to import.
+MODEL_CHOICES = (
+    "neuralprophet",
+    "temporalgnn",
+    "seasonal_naive",
+    "chronos2_168",
+    "chronos2_2048",
+    "timesfm_168",
+    "timesfm_2048",
+)
 
 
 def _quiet() -> None:
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+    os.environ.setdefault("MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR", "false")
+    # NeuralProphet's interactive plots are never used; plotly is only in
+    # the app group.
+    logging.getLogger("NP.plotly").setLevel(logging.CRITICAL)
     # Third-party notices that say nothing about this run.
     warnings.filterwarnings("ignore", category=FutureWarning)
     warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -49,7 +64,7 @@ def main(argv: list[str] | None = None) -> None:
         command = commands.add_parser(name, help=text)
         command.add_argument("--n-trials", type=int, default=N_TRIALS)
     commands.choices["train"].add_argument(
-        "--model", required=True, choices=("neuralprophet", "temporalgnn")
+        "--model", required=True, choices=MODEL_CHOICES
     )
 
     args = parser.parse_args(argv)
