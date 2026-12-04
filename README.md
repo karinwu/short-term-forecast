@@ -1,4 +1,4 @@
-# 📊 Short-Term Forecast with MLOps
+# Short-Term Forecast with MLOps
 This repository compares methods for short-term electricity forecasting: predicting the next 24 hours of German electricity Load and Solar, onshore Wind and offshore Wind Generation, hour by hour.
 
 * **NeuralProphet**: a time-series model that combines trend and daily, weekly and yearly seasonality with an autoregressive neural network. It trains one model per series.
@@ -10,14 +10,27 @@ All are scored under the same rules, and every run is tracked with MLflow.
 
 Examples at **[Hugging Face](https://huggingface.co/spaces/karinwu/short-term-forecast)**
 
-# Overview
-This project demonstrates how to:
+## Results
+**[Hugging Face](https://huggingface.co/spaces/karinwu/short-term-forecast)**: interactive charts for every Bus, the scorecard and the tuning history.
 
-* Structure and organize a data science project within an MLOps pipeline.
+![German Net Load, Dec 1 to 14 2019: actual vs 24-hour forecasts of the best model of each kind](results/backtest.png)
 
-* Compare forecasting methods fairly: same data, same forecast horizon, same tuning budget and the same evaluation code.
+Each model made a 24-hour forecast from every midnight of Dec 1 to 14 2019, 14 forecasts in all, using only the data before each midnight: the week before (a 168h Lookback), or for the second run of each Foundation Model, the 2048 hours before.
 
-* Ensure reproducibility and experiment tracking using MLflow, uv and CI.
+| Backtest RMSE (GW) | NeuralProphet | Temporal GNN | Chronos-2 (168h) | Chronos-2 (2048h) | TimesFM 2.5 (168h) | TimesFM 2.5 (2048h) | Seasonal Naive |
+|---|---|---|---|---|---|---|---|
+| All Buses | 4.07 | 6.64 | **3.86** | 3.93 | 4.19 | 4.56 | 7.65 |
+| Net Load (Load minus Generation) | **8.24** | 13.53 | 8.27 | 8.27 | 8.62 | 9.43 | 15.70 |
+| Load | 1.70 | 9.18 | 1.95 | **1.19** | 1.97 | 2.03 | 2.05 |
+| Solar | 1.17 | 3.46 | 1.25 | **0.90** | 1.03 | 0.99 | 1.77 |
+| Wind onshore | 7.73 | 8.79 | **7.22** | 7.57 | 7.94 | 8.72 | 14.82 |
+| Wind offshore | 1.53 | 1.67 | 1.49 | **1.45** | 1.51 | 1.45 | 2.59 |
+
+| Quantile Forecasts, all Buses | Chronos-2 (168h) | Chronos-2 (2048h) | TimesFM 2.5 (168h) | TimesFM 2.5 (2048h) | Seasonal Naive |
+|---|---|---|---|---|---|
+| Weighted quantile loss (lower is better) | 0.075 | **0.071** | 0.081 | 0.085 | 0.145 |
+| 80% interval coverage (80% is ideal) | 83% | 78% | 86% | **80%** | 72% |
+
 
 ## Models
 
@@ -50,27 +63,6 @@ Hourly MW for Germany in 2019 from [Open Power System Data](https://data.open-po
 Every model forecasts the next 24 hours from each midnight, using the previous 168 hours; each Foundation Model is also scored using the previous 2048 hours. Scores are MAE and RMSE per Bus, over all Buses, and on Net Load (Load minus Generation), and Skill: how much lower a model's error is than Seasonal Naive's. Quantile Forecasts are also scored with weighted quantile loss and 80% interval coverage, per Bus and over all Buses.
 
 `short_term_forecast/data/temporalgnn_data.py` builds the GNN inputs: a fully connected graph of the Buses, weighted by the absolute correlation of their series on training data, per-Bus standardisation, and 168h/24h windows.
-
-## 📈 Results
-**[Hugging Face](https://huggingface.co/spaces/karinwu/short-term-forecast)**: interactive charts for every Bus, the scorecard and the tuning history.
-
-![German Net Load, Dec 1 to 14 2019: actual vs 24-hour forecasts of the best model of each kind](results/backtest.png)
-
-Each model made a 24-hour forecast from every midnight of Dec 1 to 14 2019, 14 forecasts in all, using only the data before each midnight: the week before (a 168h Lookback), or for the second run of each Foundation Model, the 2048 hours before.
-
-| Backtest RMSE (GW) | NeuralProphet | Temporal GNN | Chronos-2 (168h) | Chronos-2 (2048h) | TimesFM 2.5 (168h) | TimesFM 2.5 (2048h) | Seasonal Naive |
-|---|---|---|---|---|---|---|---|
-| All Buses | 4.07 | 6.64 | **3.86** | 3.93 | 4.19 | 4.56 | 7.65 |
-| Net Load (Load minus Generation) | **8.24** | 13.53 | 8.27 | 8.27 | 8.62 | 9.43 | 15.70 |
-| Load | 1.70 | 9.18 | 1.95 | **1.19** | 1.97 | 2.03 | 2.05 |
-| Solar | 1.17 | 3.46 | 1.25 | **0.90** | 1.03 | 0.99 | 1.77 |
-| Wind onshore | 7.73 | 8.79 | **7.22** | 7.57 | 7.94 | 8.72 | 14.82 |
-| Wind offshore | 1.53 | 1.67 | 1.49 | **1.45** | 1.51 | 1.45 | 2.59 |
-
-| Quantile Forecasts, all Buses | Chronos-2 (168h) | Chronos-2 (2048h) | TimesFM 2.5 (168h) | TimesFM 2.5 (2048h) | Seasonal Naive |
-|---|---|---|---|---|---|
-| Weighted quantile loss (lower is better) | 0.075 | **0.071** | 0.081 | 0.085 | 0.145 |
-| 80% interval coverage (80% is ideal) | 83% | 78% | 86% | **80%** | 72% |
 
 ## Conclusion
 🏆 **A Foundation Model with no training at all matches the tuned NeuralProphet.** Chronos-2, used zero-shot, has the lowest RMSE over all Buses (3.86 GW, 5% below NeuralProphet), and the two are tied on Net Load (8.27 vs 8.24 GW). Every model beats Seasonal Naive; the best by 49%. On 14 days, differences of a few percent are within day-to-day noise: Chronos-2 had the lower Net Load error on 8 of the 14 days.
