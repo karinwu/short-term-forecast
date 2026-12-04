@@ -1,4 +1,4 @@
-# Short-Term Forecast with MLOps
+# Short-Term Forecast
 This repository compares methods for short-term electricity forecasting: predicting the next 24 hours of German electricity Load and Solar, onshore Wind and offshore Wind Generation, hour by hour.
 
 * **NeuralProphet**: a time-series model that combines trend and daily, weekly and yearly seasonality with an autoregressive neural network. It trains one model per series.
