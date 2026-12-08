@@ -4,7 +4,7 @@ Chronos-2 and TimesFM 2.5 join the Model Comparison as zero-shot models: they us
 
 ## No fine-tuning
 
-We start zero-shot. Fine-tuning would turn a foundation model into a trained model, and ADR 0001 would then require the same Optuna budget and Validation-based selection as NeuralProphet and the GNN. That makes fine-tuning a separate experiment, worth doing only if zero-shot loses to NeuralProphet in a pattern we can point to, such as a consistent bias on one Bus.
+Start zero-shot. Fine-tuning would turn a foundation model into a trained model, and ADR 0001 would then require the same Optuna budget and Validation-based selection as NeuralProphet and the GNN. That makes fine-tuning a separate experiment, worth doing only if zero-shot loses to NeuralProphet in a pattern I can point to, such as a consistent bias on one Bus.
 
 ADR 0001's "same tuning budget" rule therefore applies to trained models only. Zero-shot models and Seasonal Naive have no hyperparameters to tune. They are still scored on the Validation days, so they appear next to the trained models there too.
 
@@ -14,7 +14,7 @@ NeuralProphet and the GNN keep the 168h lookback. Each foundation model is score
 
 A trained model learns from the whole year through training; a zero-shot model's only information is its context window. At 168h a foundation model sees one week of data, while the trained models have effectively seen 46. Giving it 2048h narrows that gap rather than giving it an advantage. Scoring both lookbacks measures what the 168h rule costs instead of arguing about it.
 
-We did not move the trained models to 2048h. Each training example would need 2048h of history before its target day, so no target before about March 25 could be used. That would drop January to March, the only winter data before the December Backtest, and cut training examples from about 7,500 to about 5,600. It would also make NeuralProphet's autoregressive input and the GNN's sequence 12 times longer.
+I did not move the trained models to 2048h. Each training example would need 2048h of history before its target day, so no target before about March 25 could be used. That would drop January to March, the only winter data before the December Backtest, and cut training examples from about 7,500 to about 5,600. It would also make NeuralProphet's autoregressive input and the GNN's sequence 12 times longer.
 
 ## Quantile Forecasts
 
