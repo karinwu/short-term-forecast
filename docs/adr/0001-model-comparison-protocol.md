@@ -9,7 +9,7 @@ NeuralProphet and the A3T-GCN GNN are compared only through one shared evaluatio
 - Both get the same Optuna trial budget. This applies to trained models only: zero-shot foundation models and Seasonal Naive are not tuned, and the foundation models also run with a 2048-hour lookback (see [ADR 0002](0002-zero-shot-foundation-models.md)).
 - Each is trained once and then scored on a 14-day Backtest (Dec 1 to 14, 2019) using MAE, RMSE and Net Load error.
 
-We chose this because the original setup flattered NeuralProphet without saying so. With `n_lags > 0` and `n_forecasts=1`, it was scored on 1-hour-ahead predictions. It was also scored on a single day, and only NeuralProphet was tuned.
+I chose this because the original setup flattered NeuralProphet without saying so. With `n_lags > 0` and `n_forecasts=1`, it was scored on 1-hour-ahead predictions. It was also scored on a single day, and only NeuralProphet was tuned.
 
 ## Considered Options
 
